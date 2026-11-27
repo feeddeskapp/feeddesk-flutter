@@ -32,7 +32,8 @@ jobs:
           fi
       - name: Check tag matches pubspec version
         working-directory: ${{ env.PKG_DIR }}
-        run: grep -qx "version: $PKG_VERSION" pubspec.yaml
+        run: |
+          grep -qx "version: $PKG_VERSION" pubspec.yaml
       - working-directory: ${{ env.PKG_DIR }}
         run: |
           flutter pub get
