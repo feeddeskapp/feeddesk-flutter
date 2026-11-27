@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+      - 'feeddesk_revenuecat-v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Select package
+        run: |
+          if [[ "$GITHUB_REF_NAME" == feeddesk_revenuecat-v* ]]; then
+            echo "PKG_DIR=packages/feeddesk_revenuecat" >> "$GITHUB_ENV"
+            echo "PKG_VERSION=${GITHUB_REF_NAME#feeddesk_revenuecat-v}" >> "$GITHUB_ENV"
+            rm -f packages/feeddesk_revenuecat/pubspec_overrides.yaml
+          else
+            echo "PKG_DIR=." >> "$GITHUB_ENV"
+            echo "PKG_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          fi
+      - name: Check tag matches pubspec version
+        working-directory: ${{ env.PKG_DIR }}
+        run: grep -qx "version: $PKG_VERSION" pubspec.yaml
+      - working-directory: ${{ env.PKG_DIR }}
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter pub publish --force
+      - name: GitHub release
+        working-directory: ${{ env.PKG_DIR }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$(awk '/^## /{if(f)exit; f=1; next} f' CHANGELOG.md)"
+        env:
+          GH_TOKEN: ${{ github.token }}

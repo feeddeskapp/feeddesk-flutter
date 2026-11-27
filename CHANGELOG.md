@@ -1,0 +1,22 @@
+## 0.3.0
+
+- My feedback screen (`GET /sdk/v1/feedback`); `feeddesk://feedback/<id>` opens it.
+- Subscription recovery survey and offer card (survey, chat), `onOfferTapped` / `setOfferHandler`.
+- Separate plugin: `packages/feeddesk_revenuecat` (`FeedDeskRevenueCat.attach()`).
+- `identify` sends the SDK's active language as `locale`; marketing consent is read via `GET /sdk/v1/preferences`.
+- `features.roadmap` is a separate tab flag; socket `ready.teamOnline` updates the online status; `chat.reopened` system message.
+
+## 0.2.0
+
+- Panel tabs (`config.features`): Requests, Roadmap, What's new, Message us.
+- Voting board: sorting, search, pagination, optimistic voting, detail and team replies, new request.
+- Built-in safe Markdown rendering for the changelog.
+- Live chat: socket.io `/sdk`, typing, read receipts, older message pagination, image attachments (`attachmentPicker`).
+- Push: `setPushToken`, `removePushToken`, `handleNotification`, `handleDeepLink`.
+- In-app inbox banner and `FeedDesk.unreadCount`.
+- `FeedDeskMarketingOptInTile`; `setMarketingOptIn` now calls `PATCH /sdk/v1/preferences`.
+- Breaking: `FeedDesk.show({tab, type})` (previously `show([FeedbackType])`).
+
+## 0.1.0
+
+* Phase 0: feedback (bug, feature, review), screenshot and annotation, context, logs and breadcrumbs, PII masking.

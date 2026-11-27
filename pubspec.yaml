@@ -1,0 +1,37 @@
+name: feeddesk_flutter
+description: "FeedDesk SDK for Flutter: in-app feedback, screenshots with annotation, context and logs."
+version: 0.3.0
+homepage: https://feeddesk.app
+repository: https://github.com/feeddeskapp/feeddesk-flutter
+issue_tracker: https://github.com/feeddeskapp/feeddesk-flutter/issues
+documentation: https://github.com/feeddeskapp/feeddesk-flutter#readme
+topics:
+  - feedback
+  - bug-report
+  - screenshot
+  - chat
+  - roadmap
+
+environment:
+  sdk: ^3.12.0
+  flutter: ">=3.35.0"
+
+dependencies:
+  device_info_plus: ^13.3.0
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.6.0
+  http_parser: ^4.1.2
+  package_info_plus: ^10.2.2
+  sensors_plus: ^7.1.1
+  shared_preferences: ^2.5.6
+  socket_io_client: ^3.1.6
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:

@@ -1,0 +1,74 @@
+PODS:
+  - device_info_plus (0.0.1):
+    - Flutter
+  - Flutter (1.0.0)
+  - package_info_plus (0.4.5):
+    - Flutter
+  - purchases_flutter (11.0.4):
+    - Flutter
+    - PurchasesHybridCommon (= 20.10.0)
+  - purchases_ui_flutter (11.0.4):
+    - Flutter
+    - PurchasesHybridCommonUI (= 20.10.0)
+  - PurchasesHybridCommon (20.10.0):
+    - RevenueCat (= 5.103.1)
+  - PurchasesHybridCommonUI (20.10.0):
+    - PurchasesHybridCommon (= 20.10.0)
+    - RevenueCatUI (= 5.103.1)
+  - RevenueCat (5.103.1)
+  - RevenueCatUI (5.103.1):
+    - RevenueCat (= 5.103.1)
+  - sensors_plus (0.0.1):
+    - Flutter
+  - shared_preferences_foundation (0.0.1):
+    - Flutter
+    - FlutterMacOS
+
+DEPENDENCIES:
+  - device_info_plus (from `.symlinks/plugins/device_info_plus/ios`)
+  - Flutter (from `Flutter`)
+  - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
+  - purchases_flutter (from `.symlinks/plugins/purchases_flutter/ios`)
+  - purchases_ui_flutter (from `.symlinks/plugins/purchases_ui_flutter/ios`)
+  - sensors_plus (from `.symlinks/plugins/sensors_plus/ios`)
+  - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
+
+SPEC REPOS:
+  trunk:
+    - PurchasesHybridCommon
+    - PurchasesHybridCommonUI
+    - RevenueCat
+    - RevenueCatUI
+
+EXTERNAL SOURCES:
+  device_info_plus:
+    :path: ".symlinks/plugins/device_info_plus/ios"
+  Flutter:
+    :path: Flutter
+  package_info_plus:
+    :path: ".symlinks/plugins/package_info_plus/ios"
+  purchases_flutter:
+    :path: ".symlinks/plugins/purchases_flutter/ios"
+  purchases_ui_flutter:
+    :path: ".symlinks/plugins/purchases_ui_flutter/ios"
+  sensors_plus:
+    :path: ".symlinks/plugins/sensors_plus/ios"
+  shared_preferences_foundation:
+    :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
+
+SPEC CHECKSUMS:
+  device_info_plus: 21fcca2080fbcd348be798aa36c3e5ed849eefbe
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
+  purchases_flutter: 102e5b72842cc2b13cc779c2327f33a569c29115
+  purchases_ui_flutter: e1d70853c8da6521c06e8c5e5db9b007b511c1d6
+  PurchasesHybridCommon: 078b06728adb4edd8fbdd029c49dcb7e7a7ed5db
+  PurchasesHybridCommonUI: f472fac7c7b8c7e41d816400d7ef0e296b1b702b
+  RevenueCat: 8ba92be7c408dcfc3864742a82cd3a61514872b3
+  RevenueCatUI: aa6e4f0ebfb0c83b554723963b1b08ed1675302c
+  sensors_plus: b70a93b69dafdabd26ce4ac3f4d0529ab9acc4ca
+  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
+
+PODFILE CHECKSUM: 3c63482e143d1b91d2d2560aee9fb04ecc74ac7e
+
+COCOAPODS: 1.16.2

@@ -1,0 +1,189 @@
+# FeedDesk Flutter SDK (`feeddesk_flutter`)
+
+Adds a feedback widget to your app in one line: bug reports, feature requests and rated reviews. Depending on the features enabled on the server, the panel also shows Requests (voting board), Roadmap, What's new (changelog) and Message us (live chat) tabs. A screenshot is captured, and users can draw on it and add arrows, text and blur. Every submission automatically includes the device, version, screen name, recent logs and breadcrumbs. Personal data is masked on the device.
+
+## Installation
+
+`pubspec.yaml`:
+
+```yaml
+dependencies:
+  feeddesk_flutter: ^0.3.0
+```
+
+or:
+
+```bash
+flutter pub add feeddesk_flutter
+```
+
+Requirements: Flutter 3.35+, iOS 13+, Android minSdk at the Flutter default. No extra permission is needed for shake detection.
+
+## Usage in 3 lines
+
+```dart
+await FeedDesk.init(key: 'pk_...');
+runApp(FeedDeskScope(child: MyApp()));
+FeedDesk.show();
+```
+
+Tabs open according to the `config.features` values: `board` → Requests + Roadmap, `changelog` → What's new, `chat` → Message us.
+
+`FeedDeskScope` wraps **above** `MaterialApp`. It carries its own `Navigator`, theme and localization, so it does not touch your app's `navigatorKey` or `MaterialApp` settings. `FeedDesk.show()` can be called from anywhere (without a context). The screenshot is taken from the `RepaintBoundary` under `FeedDeskScope`; the widget itself does not appear in the image.
+
+For optional automatic screen names:
+
+```dart
+MaterialApp(navigatorObservers: [FeedDeskNavigatorObserver()], ...)
+```
+
+The screen name is the route's `settings.name` value (can be changed with `nameExtractor`).
+
+## Configuration
+
+```dart
+await FeedDesk.init(
+  key: 'pk_...',
+  apiUrl: 'https://api.feeddesk.app',
+  language: 'tr',
+  theme: FeedDeskThemeMode.auto,
+  brandColor: const Color(0xFF14213D),
+  piiMasking: true,
+  captureErrors: true,
+  customContext: () => {'plan': 'pro'},
+  attachmentPicker: (context) async => myPickImage(),
+  onOpenLink: (uri) => launchUrl(uri),
+);
+```
+
+| Parameter | Default | Description |
+|---|---|---|
+| `key` | required | The project's publishable key (`pk_...`) |
+| `apiUrl` | `https://api.feeddesk.app` | `http://localhost:17430` in development |
+| `language` | device language | `null` or `'auto'` uses the device language |
+| `theme` | server setting, otherwise `auto` | `light`, `dark`, `auto` |
+| `brandColor` | server setting, otherwise `#14213D` | Overrides on the client side |
+| `piiMasking` | server setting, otherwise on | Pass `false` to turn masking off |
+| `captureErrors` | `true` | Chains `FlutterError.onError` and `PlatformDispatcher.onError` (existing handlers are preserved) |
+| `customContext` | none | Added to the `context.custom` field on every submission |
+| `attachmentPicker` | none | Image picker for "Attach file" in chat. Returns `FeedDeskAttachment(bytes:, mimeType:, fileName:)`. The SDK does not depend on `image_picker`; if not provided, only the screenshot captured when the panel opens can be attached |
+| `onOpenLink` | none | Called when a link in the changelog Markdown is tapped (only `http`, `https`, `mailto`) |
+
+## API
+
+| Call | Description |
+|---|---|
+| `FeedDesk.init(key:, ...)` | Stores the key and settings. Makes no network call; the synchronous part takes under 50 ms |
+| `FeedDeskScope(child:, showLauncher:)` | Widget layer; `showLauncher: null` follows the server's `widget.showLauncher` setting |
+| `FeedDesk.show({tab, type})` | Opens the panel. `tab`: `FeedDeskTab.feedback|board|roadmap|changelog|chat`; if `type` is given, it goes straight to the feedback form. If a disabled tab is requested, the first enabled tab is shown |
+| `FeedDesk.openChat({conversationId, newConversation})` | Opens the chat tab (optionally with a specific conversation) |
+| `FeedDesk.unreadCount` | `ValueListenable<int>`: unseen in-app messages + unread chat replies (for a badge) |
+| `FeedDesk.setPushToken(token, {platform, provider, sandbox})` | `POST /sdk/v1/push-token`. Default: iOS → `apns`, Android → `fcm`. Registered again after `identify`/`reset` |
+| `FeedDesk.removePushToken([token])` | Deletes the token |
+| `FeedDesk.handleNotification(Map data)` | Call when a notification is tapped. Reads the `feeddesk` field (a map on APNs, a JSON string on FCM), opens the related screen and marks the in-app message as seen. Returns `false` if it is not a FeedDesk notification |
+| `FeedDesk.handleDeepLink(Uri)` | Opens a `feeddesk://<chat|roadmap|feedback|changelog>/<id>` link |
+| `FeedDesk.refreshInbox()` | Refreshes the in-app inbox immediately |
+| `FeedDesk.setOfferHandler(handler)` | Called when a recovery offer is tapped (can also be passed via `init(onOfferTapped:)`). Returns `FeedDeskOfferResult.purchased|cancelled|unavailable`; `purchased` is reported to FeedDesk |
+| `FeedDesk.setRevenueCatAppUserId(id)` | Adds the RevenueCat `appUserID` to the identity (the plugin does this automatically) |
+| `FeedDesk.checkPendingSurvey()` | Shows a pending cancellation survey immediately, if there is one |
+| `FeedDeskMarketingOptInTile()` | Ready-made "Offer and campaign notifications" switch (Apple 4.5.4) |
+| `FeedDesk.hide()` | Closes the panel |
+| `FeedDesk.identify(userId, traits:, email:, name:, revenueCatAppUserId:)` | Identifies the user; sent in the background through a queue. `traits` allows up to 50 keys |
+| `FeedDesk.reset()` | Use on sign-out: clears identity, session and logs, and generates a new anonymous identity |
+| `FeedDesk.log(message, level)` | Adds to the last 50 logs (`log`, `info`, `warn`, `error`, `debug`) |
+| `FeedDesk.track(event, data)` | Adds an event to the last 50 breadcrumbs |
+| `FeedDesk.setScreen(name)` | Sets the current screen name and adds a navigation breadcrumb |
+| `FeedDeskNavigatorObserver()` | Calls `setScreen` on route changes |
+| `FeedDesk.setMarketingOptIn(bool)` | Marketing consent; `PATCH /sdk/v1/preferences`. Returns `false` on failure and the previous value is kept |
+| `FeedDesk.enableShakeToOpen(bool)` | Open on shake. Default is the server's `widget.shakeToOpen` |
+| `FeedDesk.setLanguage`, `setTheme`, `setBrandColor` | Change at runtime |
+| `FeedDeskLauncher()` | Floating button; you can place it anywhere (e.g. `floatingActionButton`) |
+| `FeedDeskHttpClient([inner])` | `package:http` client wrapper; records only the method, URL (query masked), status, duration and error |
+
+Calls to `log`, `track` and `identify` made before `init` are ignored; call `init` at the start of `main()`.
+
+### Network logging
+
+```dart
+final client = FeedDeskHttpClient(http.Client());
+await client.get(Uri.parse('https://api.example.com/items?token=abc'));
+```
+
+The body is never recorded. Query values become `[redacted]`, and user info in the URL is dropped.
+
+## Behavior
+
+- **Identity:** A UUID `anonymousId` is generated once on the device and stored in `shared_preferences`. The SDK session token is also stored and reused until it expires. On `401 SDK_SESSION_EXPIRED`, the SDK silently calls `identify` again and retries the request once.
+- **Lazy initialization:** `init` makes no network call. A session is opened in the background on the first `identify`, `show` or submission. Device and package info is read on first need.
+- **States:** submitting, success, error, offline. `402 PLAN_LIMIT_REACHED` is shown to the user as a "can't be sent right now" message.
+- **Theme:** Material 3, light, dark or automatic. Brand color; the accent color is coral `#FF6B4A`.
+- **Accessibility:** All buttons have semantic labels, and headings and live-region announcements are included.
+- **Markdown:** The changelog body is rendered with a small built-in parser (headings, lists, quotes, code, bold, italic, links). HTML is not interpreted; it is shown as text.
+- **Language:** Requested language → mapping (`no/nn → nb`, `iw → he`, `zh-TW/zh-HK/zh-Hant → zh-Hant`, other `zh → zh-Hans`) → `en` → `tr`. Missing keys are filled in through the same chain. `ar`, `ur`, `he` are shown right-to-left.
+
+## Push and in-app messages
+
+The SDK has no Firebase or APNs dependency; your app forwards the token and notification taps:
+
+```dart
+FirebaseMessaging.instance.onTokenRefresh.listen(FeedDesk.setPushToken);
+FirebaseMessaging.onMessageOpenedApp.listen((m) => FeedDesk.handleNotification(m.data));
+```
+
+If push is off, as a fallback `GET /sdk/v1/inbox` is called about 1.5 s after `FeedDeskScope` attaches (not added to startup cost) and when the app comes to the foreground. "Released", "team reply" and "chat reply" messages appear as a dismissible banner at the top; "Open" opens the related screen, and in both cases the message is marked `seen`. To turn off the banner, use `FeedDeskScope(showInboxBanner: false)`.
+
+## My feedback
+
+On the main screen of the Feedback tab, the "My feedback" row shows the user's own submissions, their statuses and the team's public replies (`GET /sdk/v1/feedback`). `feeddesk://feedback/<id>` opens the corresponding record directly.
+
+## Subscription recovery (survey and offer)
+
+If `features.retention` is enabled and the user has been identified with `identify`, a pending cancellation survey is requested shortly after startup and when the app comes to the foreground. `feeddesk://survey/<id>`, a `survey`-type notification or an in-app message also opens the survey. Flow: reason (5 options, no discount option) and optional text → an offer card for `offer`, a bug form or chat for `bug_report`, a "What was missing?" form for `feature_request`, otherwise a thank-you. `kind: offer` messages that arrive in chat are shown with the same card. The price does not come from the API; the paywall is shown from RevenueCat on the device.
+
+The RevenueCat dependency is optional: provide your own `onOfferTapped` handler or use the `packages/feeddesk_revenuecat` plugin:
+
+```dart
+await Purchases.configure(PurchasesConfiguration('appl_...'));
+await FeedDesk.init(key: 'pk_...');
+await FeedDeskRevenueCat.attach();
+```
+
+## Chat
+
+While the chat tab is open, the SDK connects to the `/sdk` socket.io namespace (`auth: {key, token}`); when the tab closes, the connection closes and replies arrive via push/in-app. If the token has expired (`connect_error: SDK_SESSION_EXPIRED`), the SDK calls `identify` again and reconnects. Two-way "typing" indicators, read receipts, older messages on scroll up, and notices for closed/converted-to-feedback chats are supported. The same message arriving over REST and the socket is shown once.
+
+## Privacy
+
+- PII masking is **on** by default and runs **on the device**. Masked data never reaches the server.
+- In logs, breadcrumbs, network records and context text, email addresses, phone numbers, card-number-like patterns and `password` keys/assignments are replaced with `[redacted]`.
+- In messages and titles, only card-number-like patterns are masked. A contact email that the user types themselves is sent as is.
+- A screenshot is uploaded only if the user submits the form. It is attached by default for bug reports; for other types the user attaches it. Users can hide sensitive fields with the "Blur" tool.
+- Network request bodies are never collected.
+
+## Translations
+
+SDK strings are generated from `i18n/<lang>.json` files (source: `tr.json`; kept in sync with `sdk/shared/i18n` in the main FeedDesk repository). When a new language file is added or a string changes:
+
+```bash
+dart run tool/gen_i18n.dart
+```
+
+This command rewrites the `lib/src/i18n/strings.g.dart` file. Do not edit it by hand.
+
+## Example app
+
+```bash
+cd example
+flutter run --dart-define=FEEDDESK_KEY=pk_... --dart-define=FEEDDESK_API=http://localhost:17430
+# To try the RevenueCat plugin: --dart-define=REVENUECAT_KEY=appl_...
+```
+
+On an Android emulator, the API on your computer is reachable at `http://10.0.2.2:17430`. The example app allows cleartext HTTP for development only.
+
+## Development
+
+```bash
+flutter test
+flutter analyze
+cd example && flutter build ios --simulator --debug
+```

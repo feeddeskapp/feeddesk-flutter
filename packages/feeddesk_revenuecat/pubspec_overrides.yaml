@@ -1,0 +1,3 @@
+dependency_overrides:
+  feeddesk_flutter:
+    path: ../../
