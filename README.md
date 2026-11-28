@@ -17,7 +17,7 @@ or:
 flutter pub add feeddesk_flutter
 ```
 
-Requirements: Flutter 3.35+, iOS 13+, Android minSdk at the Flutter default. No extra permission is needed for shake detection.
+Requirements: Flutter 3.38.1+ (Dart 3.10+), iOS 13+, Android minSdk at the Flutter default. No extra permission is needed for shake detection.
 
 ## Usage in 3 lines
 
