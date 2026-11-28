@@ -103,32 +103,11 @@ class _AnnotationEditorState extends State<AnnotationEditor> {
 
   Future<void> _onTap(Offset imagePoint) async {
     if (_tool != AnnotationTool.text) return;
-    final controller = TextEditingController();
     final text = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(s.t('annotate.text')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: s.t('annotate.textPlaceholder'),
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(s.t('action.cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: Text(s.t('annotate.done')),
-          ),
-        ],
-      ),
+      builder: (context) => _TextInputDialog(strings: s),
     );
-    controller.dispose();
+    if (!mounted) return;
     if (text == null || text.trim().isEmpty) return;
     _annotations.add(TextAnnotation(imagePoint, text.trim()));
     _changed();
@@ -246,6 +225,50 @@ class _AnnotationEditorState extends State<AnnotationEditor> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _TextInputDialog extends StatefulWidget {
+  const _TextInputDialog({required this.strings});
+
+  final FeedDeskStrings strings;
+
+  @override
+  State<_TextInputDialog> createState() => _TextInputDialogState();
+}
+
+class _TextInputDialogState extends State<_TextInputDialog> {
+  final _controller = TextEditingController();
+
+  FeedDeskStrings get s => widget.strings;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(s.t('annotate.text')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(hintText: s.t('annotate.textPlaceholder')),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(s.t('action.cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(s.t('annotate.done')),
+        ),
+      ],
     );
   }
 }
