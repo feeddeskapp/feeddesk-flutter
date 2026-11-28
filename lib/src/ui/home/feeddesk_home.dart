@@ -7,6 +7,7 @@ import '../board/changelog_tab.dart';
 import '../board/roadmap_tab.dart';
 import '../chat/chat_tab.dart';
 import '../common/sheet_context.dart';
+import '../common/widgets.dart';
 import '../feedback/my_feedback_view.dart';
 import '../feedback_flow.dart';
 import '../retention/survey_view.dart';
@@ -24,14 +25,6 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
   FeedDeskTab? _selected;
   int _routeSerial = 0;
   bool _myFeedback = false;
-
-  static const _icons = {
-    FeedDeskTab.feedback: Icons.feedback_outlined,
-    FeedDeskTab.board: Icons.how_to_vote_outlined,
-    FeedDeskTab.roadmap: Icons.map_outlined,
-    FeedDeskTab.changelog: Icons.campaign_outlined,
-    FeedDeskTab.chat: Icons.forum_outlined,
-  };
 
   @override
   void initState() {
@@ -79,13 +72,15 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
         null,
       );
     }
-    final tabs = sheet.client.availableTabs;
+    final resolution = route.resolveTabs(sheet.client.availableTabs);
+    final tabs = resolution.tabs;
+    final initial = route.selectTab(resolution);
     final active = _selected != null && tabs.contains(_selected)
         ? _selected!
-        : route.resolveTab(tabs);
-    final fromRoute = _selected == null && route.resolveTab(tabs) == active;
+        : initial;
+    final fromRoute = _selected == null && initial == active;
     final effective = fromRoute ? route : const FeedDeskRoute();
-    final strip = tabs.length > 1 ? _strip(context, tabs, active) : null;
+    final strip = resolution.showsTabBar ? _strip(context, tabs, active) : null;
     final showMine =
         active == FeedDeskTab.feedback &&
         (_myFeedback || (fromRoute && route.myFeedback));
@@ -188,7 +183,7 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
                     key: ValueKey('feeddesk.tab.${tab.wireName}'),
                     showCheckmark: false,
                     avatar: Icon(
-                      _icons[tab],
+                      feedDeskTabIcons[tab],
                       size: 18,
                       color: tab == active
                           ? scheme.onSecondaryContainer

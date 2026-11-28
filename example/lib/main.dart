@@ -50,6 +50,7 @@ class ExampleApp extends StatelessWidget {
       routes: {
         HomeScreen.routeName: (_) => const HomeScreen(),
         PaymentScreen.routeName: (_) => const PaymentScreen(),
+        SettingsScreen.routeName: (_) => const SettingsScreen(),
       },
     );
   }
@@ -110,6 +111,19 @@ class HomeScreen extends StatelessWidget {
             icon: Icons.campaign_outlined,
             label: 'Yenilikler',
             onPressed: () => FeedDesk.show(tab: FeedDeskTab.changelog),
+          ),
+          _ActionButton(
+            icon: Icons.filter_1_outlined,
+            label: 'Yalnızca yol haritası (exclusive)',
+            onPressed: () =>
+                FeedDesk.show(tab: FeedDeskTab.roadmap, exclusive: true),
+          ),
+          _ActionButton(
+            icon: Icons.filter_2_outlined,
+            label: 'Yalnızca sohbet + geri bildirim',
+            onPressed: () => FeedDesk.show(
+              tabs: const [FeedDeskTab.chat, FeedDeskTab.feedback],
+            ),
           ),
           _ActionButton(
             icon: Icons.forum_outlined,
@@ -208,6 +222,12 @@ class HomeScreen extends StatelessWidget {
           ),
           const Divider(height: 32),
           _ActionButton(
+            icon: Icons.settings_outlined,
+            label: 'Ayarlar (destek bölümü)',
+            onPressed: () =>
+                Navigator.of(context).pushNamed(SettingsScreen.routeName),
+          ),
+          _ActionButton(
             icon: Icons.payment,
             label: 'Ödeme ekranına git',
             onPressed: () =>
@@ -255,6 +275,38 @@ Future<FeedDeskAttachment?> _sampleImage() async {
     bytes: data.buffer.asUint8List(),
     fileName: 'ornek.png',
   );
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  static const routeName = 'SettingsScreen';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayarlar')),
+      body: ListView(
+        children: const [
+          SwitchListTile(
+            title: Text('Bildirimler'),
+            value: true,
+            onChanged: null,
+          ),
+          Divider(),
+          FeedDeskSupportSection(),
+          Divider(),
+          FeedDeskSupportSection(
+            title: 'Hızlı yardım',
+            tabs: [FeedDeskTab.chat, FeedDeskTab.feedback],
+            showDescriptions: false,
+          ),
+          Divider(),
+          FeedDeskMarketingOptInTile(),
+        ],
+      ),
+    );
+  }
 }
 
 class PaymentScreen extends StatelessWidget {

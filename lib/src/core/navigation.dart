@@ -29,6 +29,7 @@ class FeedDeskRoute {
     this.compose = false,
     this.myFeedback = false,
     this.surveyId,
+    this.restriction,
   });
 
   const FeedDeskRoute.survey(String id) : this(surveyId: id);
@@ -39,6 +40,13 @@ class FeedDeskRoute {
   final bool compose;
   final bool myFeedback;
   final String? surveyId;
+  final List<FeedDeskTab>? restriction;
+
+  bool get isPlain =>
+      tab == null &&
+      feedbackType == null &&
+      surveyId == null &&
+      restriction == null;
 
   static FeedDeskRoute? fromLink(FeedDeskLink link) => switch (link.type) {
     FeedDeskLinkType.chat => FeedDeskRoute(
@@ -63,6 +71,14 @@ class FeedDeskRoute {
     FeedDeskLinkType.offer => null,
   };
 
+  FeedDeskTabResolution resolveTabs(List<FeedDeskTab> visible) =>
+      FeedDeskTabResolution.resolve(visible: visible, requested: restriction);
+
+  FeedDeskTab selectTab(FeedDeskTabResolution resolution) =>
+      resolution.restricted
+      ? resolution.select(tab)
+      : resolveTab(resolution.tabs);
+
   FeedDeskTab resolveTab(List<FeedDeskTab> available) {
     if (available.isEmpty) return FeedDeskTab.feedback;
     final requested =
@@ -70,5 +86,67 @@ class FeedDeskRoute {
         (feedbackType != null || myFeedback ? FeedDeskTab.feedback : null);
     if (requested != null && available.contains(requested)) return requested;
     return available.first;
+  }
+}
+
+class FeedDeskTabResolution {
+  const FeedDeskTabResolution._({
+    required this.tabs,
+    required this.restricted,
+    required this.fellBack,
+  });
+
+  factory FeedDeskTabResolution.resolve({
+    required List<FeedDeskTab> visible,
+    List<FeedDeskTab>? requested,
+  }) {
+    final base = visible.isEmpty ? const [FeedDeskTab.feedback] : visible;
+    if (requested == null) {
+      return FeedDeskTabResolution._(
+        tabs: base,
+        restricted: false,
+        fellBack: false,
+      );
+    }
+    final shown = intersect(requested, base);
+    if (shown.isEmpty) {
+      return FeedDeskTabResolution._(
+        tabs: base,
+        restricted: false,
+        fellBack: true,
+      );
+    }
+    return FeedDeskTabResolution._(
+      tabs: shown,
+      restricted: true,
+      fellBack: false,
+    );
+  }
+
+  final List<FeedDeskTab> tabs;
+  final bool restricted;
+  final bool fellBack;
+
+  bool get showsTabBar => tabs.length > 1;
+
+  FeedDeskTab select(FeedDeskTab? preferred) =>
+      preferred != null && tabs.contains(preferred) ? preferred : tabs.first;
+
+  static List<FeedDeskTab> intersect(
+    List<FeedDeskTab> requested,
+    List<FeedDeskTab> visible,
+  ) => [
+    for (final tab in requested.toSet())
+      if (visible.contains(tab)) tab,
+  ];
+
+  static List<FeedDeskTab> supportRows({
+    required bool configKnown,
+    required List<FeedDeskTab> visible,
+    List<FeedDeskTab>? requested,
+  }) {
+    if (!configKnown || visible.isEmpty) return const [FeedDeskTab.feedback];
+    if (requested == null) return List.unmodifiable(visible);
+    return List.unmodifiable(intersect(requested, visible));
   }
 }

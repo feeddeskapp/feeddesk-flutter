@@ -76,6 +76,8 @@ await FeedDesk.init(
 | `FeedDesk.init(key:, ...)` | Stores the key and settings. Makes no network call; the synchronous part takes under 50 ms |
 | `FeedDeskScope(child:, showLauncher:)` | Widget layer; `showLauncher: null` follows the server's `widget.showLauncher` setting |
 | `FeedDesk.show({tab, type})` | Opens the panel. `tab`: `FeedDeskTab.feedback|board|roadmap|changelog|chat`; if `type` is given, it goes straight to the feedback form. If a disabled tab is requested, the first enabled tab is shown |
+| `FeedDesk.show(tab: tab, exclusive: true)` | Opens the panel with only that tab; the tab bar is hidden and the tab keeps its own header |
+| `FeedDesk.show(tabs: [a, b])` | Opens the panel with only these tabs (in this order, the first one selected). Tabs disabled on the server are dropped; if none is left, all enabled tabs are shown and a warning is logged. The restriction lasts until the panel closes; a new `show` replaces it, and `openChat`, notifications and deep links open unrestricted |
 | `FeedDesk.openChat({conversationId, newConversation})` | Opens the chat tab (optionally with a specific conversation) |
 | `FeedDesk.unreadCount` | `ValueListenable<int>`: unseen in-app messages + unread chat replies (for a badge) |
 | `FeedDesk.setPushToken(token, {platform, provider, sandbox})` | `POST /sdk/v1/push-token`. Default: iOS → `apns`, Android → `fcm`. Registered again after `identify`/`reset` |
@@ -87,6 +89,7 @@ await FeedDesk.init(
 | `FeedDesk.setRevenueCatAppUserId(id)` | Adds the RevenueCat `appUserID` to the identity (the plugin does this automatically) |
 | `FeedDesk.checkPendingSurvey()` | Shows a pending cancellation survey immediately, if there is one |
 | `FeedDeskMarketingOptInTile()` | Ready-made "Offer and campaign notifications" switch (Apple 4.5.4) |
+| `FeedDeskSupportSection({tabs, title, showTitle, showDescriptions})` | Ready-made "Support" list for your settings screen: one row per enabled tab (icon, name, short description, unread badge on chat). A row opens the panel with only that tab. `tabs` picks and orders the rows (disabled ones are dropped) |
 | `FeedDesk.hide()` | Closes the panel |
 | `FeedDesk.identify(userId, traits:, email:, name:, revenueCatAppUserId:)` | Identifies the user; sent in the background through a queue. `traits` allows up to 50 keys |
 | `FeedDesk.reset()` | Use on sign-out: clears identity, session and logs, and generates a new anonymous identity |
@@ -101,6 +104,24 @@ await FeedDesk.init(
 | `FeedDeskHttpClient([inner])` | `package:http` client wrapper; records only the method, URL (query masked), status, duration and error |
 
 Calls to `log`, `track` and `identify` made before `init` are ignored; call `init` at the start of `main()`.
+
+### Support section in settings
+
+```dart
+ListView(
+  children: [
+    const FeedDeskSupportSection(),
+    const FeedDeskSupportSection(
+      title: 'Help',
+      tabs: [FeedDeskTab.chat, FeedDeskTab.feedback],
+      showDescriptions: false,
+    ),
+    FeedDeskMarketingOptInTile(),
+  ],
+)
+```
+
+The rows follow the host theme (light/dark) and text scaling, read the SDK language (right-to-left for `ar`, `he`, `ur`) and update when the server config or the unread chat count changes. Until the config is known, only the Feedback row is shown.
 
 ### Network logging
 

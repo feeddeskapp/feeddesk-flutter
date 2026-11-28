@@ -29,4 +29,5 @@ export 'src/platform/device_context.dart'
 export 'src/ui/feeddesk_launcher.dart';
 export 'src/ui/feeddesk_navigator_observer.dart';
 export 'src/ui/feeddesk_scope.dart' show FeedDeskScope;
+export 'src/ui/feeddesk_support_section.dart';
 export 'src/ui/marketing_opt_in_tile.dart';

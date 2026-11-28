@@ -1,6 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../core/navigation.dart';
 import 'sheet_context.dart';
+
+const feedDeskTabIcons = <FeedDeskTab, IconData>{
+  FeedDeskTab.feedback: Icons.feedback_outlined,
+  FeedDeskTab.board: Icons.how_to_vote_outlined,
+  FeedDeskTab.roadmap: Icons.map_outlined,
+  FeedDeskTab.changelog: Icons.campaign_outlined,
+  FeedDeskTab.chat: Icons.forum_outlined,
+};
 
 class FeedDeskHeader extends StatelessWidget {
   const FeedDeskHeader({

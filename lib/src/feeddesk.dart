@@ -90,13 +90,18 @@ class FeedDesk {
 
   static Future<void> reset() => _client?.reset() ?? Future<void>.value();
 
-  static void show({FeedDeskTab? tab, FeedbackType? type}) {
+  static void show({
+    FeedDeskTab? tab,
+    FeedbackType? type,
+    bool exclusive = false,
+    List<FeedDeskTab>? tabs,
+  }) {
     final client = _client;
     if (client == null) {
       debugPrint('FeedDesk: call FeedDesk.init() before show().');
       return;
     }
-    client.show(tab: tab, type: type);
+    client.show(tab: tab, type: type, exclusive: exclusive, tabs: tabs);
   }
 
   static void openChat({

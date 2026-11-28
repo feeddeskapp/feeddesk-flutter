@@ -1,3 +1,9 @@
+## Unreleased
+
+- `FeedDesk.show(tab:, exclusive: true)` and `FeedDesk.show(tabs: [...])` open the panel with only the requested tabs (intersected with the server's enabled tabs, in the requested order); a single tab hides the tab bar and the tab keeps its own header.
+- `FeedDeskSupportSection`: ready-made settings list with one row per enabled tab, descriptions and a chat unread badge.
+- `FeedDeskClient.chatUnreadCount`, `activeTabRestriction`, `supportTabs()`.
+
 ## 0.3.1
 
 - Minimum SDK lowered to Dart 3.10 / Flutter 3.38.1.

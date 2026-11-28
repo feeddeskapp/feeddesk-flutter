@@ -177,10 +177,13 @@ class FeedDeskClient extends ChangeNotifier {
   final Duration? warmUpDelay;
 
   final ValueNotifier<int> unreadCount = ValueNotifier(0);
+  final ValueNotifier<int> chatUnreadCount = ValueNotifier(0);
   final ValueNotifier<bool?> marketingOptIn = ValueNotifier(null);
 
   FeedDeskPresenter? _presenter;
   FeedDeskRoute? _pendingRoute;
+  FeedDeskRoute? _presentedRoute;
+  FeedDeskRoute? _warnedRoute;
   PushRegistration? _push;
   Timer? _warmUp;
   bool _warmedUp = false;
@@ -207,6 +210,16 @@ class FeedDeskClient extends ChangeNotifier {
   }
 
   List<FeedDeskTab> get availableTabs => FeedDeskTab.available(remoteConfig);
+
+  List<FeedDeskTab>? get activeTabRestriction =>
+      (_presenter?.isPresenting ?? false) ? _presentedRoute?.restriction : null;
+
+  List<FeedDeskTab> supportTabs([List<FeedDeskTab>? requested]) =>
+      FeedDeskTabResolution.supportRows(
+        configKnown: remoteConfig != null,
+        visible: availableTabs,
+        requested: requested,
+      );
 
   FeedDeskAttachmentPicker? get attachmentPicker => options.attachmentPicker;
 
@@ -373,8 +386,18 @@ class FeedDeskClient extends ChangeNotifier {
     }
   }
 
-  void show({FeedDeskTab? tab, FeedbackType? type}) =>
-      open(FeedDeskRoute(tab: tab, feedbackType: type));
+  void show({
+    FeedDeskTab? tab,
+    FeedbackType? type,
+    bool exclusive = false,
+    List<FeedDeskTab>? tabs,
+  }) => open(
+    FeedDeskRoute(
+      tab: tab,
+      feedbackType: type,
+      restriction: tabs ?? (exclusive && tab != null ? [tab] : null),
+    ),
+  );
 
   void openChat({String? conversationId, bool newConversation = false}) => open(
     FeedDeskRoute(
@@ -395,16 +418,31 @@ class FeedDeskClient extends ChangeNotifier {
       return;
     }
     if (presenter.isPresenting &&
-        route.tab == null &&
-        route.feedbackType == null &&
-        route.surveyId == null) {
+        route.isPlain &&
+        activeTabRestriction == null) {
       return;
     }
     telemetry.breadcrumb(BreadcrumbType.event, 'feeddesk.show', {
       if (route.tab != null) 'tab': route.tab!.wireName,
     });
+    _presentedRoute = route;
     presenter.present(route);
+    _warnUnresolvedRestriction();
     session.identifyInBackground();
+  }
+
+  void _warnUnresolvedRestriction() {
+    final route = _presentedRoute;
+    final requested = activeTabRestriction;
+    if (route == null || requested == null || remoteConfig == null) return;
+    if (identical(_warnedRoute, route)) return;
+    if (!route.resolveTabs(availableTabs).fellBack) return;
+    _warnedRoute = route;
+    debugPrint(
+      'FeedDesk: none of the requested tabs '
+      '(${requested.map((tab) => tab.wireName).join(', ')}) '
+      'are enabled for this project; showing all tabs.',
+    );
   }
 
   bool handleDeepLink(Uri uri) {
@@ -488,6 +526,7 @@ class FeedDeskClient extends ChangeNotifier {
     final chatUnread = chat.loaded
         ? chat.unread.value
         : items.where((item) => item.isChat).length;
+    chatUnreadCount.value = chatUnread;
     unreadCount.value = nonChat + chatUnread;
   }
 
@@ -593,6 +632,7 @@ class FeedDeskClient extends ChangeNotifier {
 
   void _onConfigChanged() {
     _syncShake();
+    _warnUnresolvedRestriction();
     notifyListeners();
   }
 
@@ -616,6 +656,7 @@ class FeedDeskClient extends ChangeNotifier {
     chat.dispose();
     inbox.dispose();
     unreadCount.dispose();
+    chatUnreadCount.dispose();
     marketingOptIn.dispose();
     _shake.stop();
     if (FeedDeskHttpClient.defaultSink == telemetry.network) {
