@@ -1,6 +1,6 @@
 name: feeddesk_revenuecat
 description: "RevenueCat add-on for the FeedDesk Flutter SDK: opens retention offers as RevenueCat paywalls."
-version: 0.1.0
+version: 0.1.1
 homepage: https://feeddesk.app
 repository: https://github.com/feeddeskapp/feeddesk-flutter/tree/main/packages/feeddesk_revenuecat
 issue_tracker: https://github.com/feeddeskapp/feeddesk-flutter/issues
@@ -17,7 +17,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  feeddesk_flutter: ^0.3.0
+  feeddesk_flutter: ^0.3.1
   purchases_flutter: ^11.0.4
   purchases_ui_flutter: ^11.0.4
 

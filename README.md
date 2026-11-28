@@ -8,7 +8,7 @@ Adds a feedback widget to your app in one line: bug reports, feature requests an
 
 ```yaml
 dependencies:
-  feeddesk_flutter: ^0.3.0
+  feeddesk_flutter: ^0.3.1
 ```
 
 or:

@@ -1,3 +1,7 @@
+## 0.3.1
+
+- Minimum SDK lowered to Dart 3.10 / Flutter 3.38.1.
+
 ## 0.3.0
 
 - My feedback screen (`GET /sdk/v1/feedback`); `feeddesk://feedback/<id>` opens it.

@@ -95,14 +95,14 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.3.1"
   feeddesk_revenuecat:
     dependency: "direct main"
     description:
       path: "../packages/feeddesk_revenuecat"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.1.1"
   ffi:
     dependency: transitive
     description:

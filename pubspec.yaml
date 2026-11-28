@@ -1,6 +1,6 @@
 name: feeddesk_flutter
 description: "FeedDesk SDK for Flutter: in-app feedback, screenshots with annotation, context and logs."
-version: 0.3.0
+version: 0.3.1
 homepage: https://feeddesk.app
 repository: https://github.com/feeddeskapp/feeddesk-flutter
 issue_tracker: https://github.com/feeddeskapp/feeddesk-flutter/issues
