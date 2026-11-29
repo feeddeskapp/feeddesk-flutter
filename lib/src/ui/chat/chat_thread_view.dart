@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/chat/chat_action.dart';
 import '../../core/chat/chat_models.dart';
 import '../../core/chat/chat_store.dart';
 import '../../core/push/inbox_controller.dart';
@@ -7,6 +8,7 @@ import '../../core/retention/offer_presenter.dart';
 import '../../core/retention/retention_api.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
+import '../common/widgets.dart';
 import '../retention/offer_card.dart';
 import '../screenshot.dart';
 
@@ -177,13 +179,20 @@ class _ChatThreadViewState extends State<ChatThreadView> {
           );
         }
         final message = reversed[index];
+        final client = FeedDeskSheetContext.of(context).client;
+        final tabs = client.availableTabs;
         return ChatBubble(
           key: ValueKey('feeddesk.message.${message.id}'),
           message: message,
           strings: s,
           showRead: identical(message, lastRead),
-          offers: FeedDeskSheetContext.of(context).client.offers,
+          offers: client.offers,
           onRetry: message.failed ? () => thread.retry(message) : null,
+          actions: [
+            for (final action in message.actions)
+              if (tabs.contains(action.tab)) action,
+          ],
+          onAction: (action) => client.open(action.route),
         );
       },
     );
@@ -357,9 +366,13 @@ class ChatBubble extends StatelessWidget {
     this.showRead = false,
     this.onRetry,
     this.offers,
+    this.actions = const [],
+    this.onAction,
   });
 
   final OfferPresenter? offers;
+  final List<ChatAction> actions;
+  final ValueChanged<ChatAction>? onAction;
   final ChatMessage message;
   final FeedDeskStrings strings;
   final bool showRead;
@@ -416,6 +429,11 @@ class ChatBubble extends StatelessWidget {
       if (!mine) message.senderName ?? strings.t('chat.team'),
       if (!message.isLocal) formatDateTime(context, message.createdAt),
     ].join(' · ');
+    final hasContent =
+        (message.body ?? '').isNotEmpty ||
+        message.attachments.isNotEmpty ||
+        message.localAttachments.isNotEmpty ||
+        actions.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Column(
@@ -423,74 +441,79 @@ class ChatBubble extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-            ),
-            child: Opacity(
-              opacity: message.pending ? 0.6 : 1,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadiusDirectional.only(
-                    topStart: const Radius.circular(16),
-                    topEnd: const Radius.circular(16),
-                    bottomStart: Radius.circular(mine ? 16 : 4),
-                    bottomEnd: Radius.circular(mine ? 4 : 16),
+          if (hasContent)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.75,
+              ),
+              child: Opacity(
+                opacity: message.pending ? 0.6 : 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final attachment in message.localAttachments)
-                      _image(Image.memory(attachment.bytes, fit: BoxFit.cover)),
-                    for (final attachment in message.attachments)
-                      if (attachment.isImage && attachment.url != null)
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: BorderRadiusDirectional.only(
+                      topStart: const Radius.circular(16),
+                      topEnd: const Radius.circular(16),
+                      bottomStart: Radius.circular(mine ? 16 : 4),
+                      bottomEnd: Radius.circular(mine ? 4 : 16),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final attachment in message.localAttachments)
                         _image(
-                          Image.network(
-                            attachment.url!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Icon(
-                              Icons.broken_image_outlined,
-                              color: foreground,
-                            ),
-                          ),
-                        )
-                      else
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.insert_drive_file_outlined,
-                              color: foreground,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                attachment.fileName ?? attachment.id,
-                                style: TextStyle(color: foreground),
+                          Image.memory(attachment.bytes, fit: BoxFit.cover),
+                        ),
+                      for (final attachment in message.attachments)
+                        if (attachment.isImage && attachment.url != null)
+                          _image(
+                            Image.network(
+                              attachment.url!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.broken_image_outlined,
+                                color: foreground,
                               ),
                             ),
-                          ],
+                          )
+                        else
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.insert_drive_file_outlined,
+                                color: foreground,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  attachment.fileName ?? attachment.id,
+                                  style: TextStyle(color: foreground),
+                                ),
+                              ),
+                            ],
+                          ),
+                      if ((message.body ?? '').isNotEmpty)
+                        SelectableText(
+                          message.body!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: foreground,
+                          ),
                         ),
-                    if ((message.body ?? '').isNotEmpty)
-                      SelectableText(
-                        message.body!,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: foreground,
-                        ),
-                      ),
-                  ],
+                      for (final action in actions)
+                        _actionButton(context, action, foreground),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 2),
           if (message.failed)
             TextButton.icon(
@@ -516,6 +539,29 @@ class ChatBubble extends StatelessWidget {
       ),
     );
   }
+
+  Widget _actionButton(
+    BuildContext context,
+    ChatAction action,
+    Color foreground,
+  ) => Padding(
+    padding: EdgeInsets.only(
+      top: (message.body ?? '').isNotEmpty || action != actions.first ? 8 : 0,
+    ),
+    child: OutlinedButton.icon(
+      key: ValueKey(
+        'feeddesk.chat.action.${message.id}.${action.target.wireName}',
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: foreground,
+        side: BorderSide(color: foreground.withValues(alpha: 0.4)),
+        visualDensity: VisualDensity.compact,
+      ),
+      icon: Icon(feedDeskTabIcons[action.tab], size: 18),
+      label: Text(strings.t(action.labelKey)),
+      onPressed: onAction == null ? null : () => onAction!(action),
+    ),
+  );
 
   Widget _image(Widget image) => Padding(
     padding: const EdgeInsets.only(bottom: 6),

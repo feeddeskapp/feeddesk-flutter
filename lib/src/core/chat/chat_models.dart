@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../json.dart';
+import 'chat_action.dart';
 
 enum ChatSender {
   endUser('end_user'),
@@ -93,6 +94,10 @@ class ChatMessage {
   bool get isSystem => sender == ChatSender.system || kind == 'system';
 
   String? get systemEvent => asString(payload['event']);
+
+  List<ChatAction> get actions => sender == ChatSender.team && kind == 'text'
+      ? ChatAction.parse(payload)
+      : const [];
 
   ChatMessage copyWith({
     DateTime? readAt,
