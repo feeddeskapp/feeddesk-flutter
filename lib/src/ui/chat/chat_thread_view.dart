@@ -9,6 +9,7 @@ import '../../core/retention/retention_api.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
+import '../feeddesk_theme.dart';
 import '../retention/offer_card.dart';
 import '../screenshot.dart';
 
@@ -231,7 +232,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                 itemBuilder: (context, index) => Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: FeedDeskShape.of(context).circular(8),
                       child: Image.memory(
                         _attachments[index].bytes,
                         width: 64,
@@ -347,7 +348,7 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: FeedDeskShape.of(context).circular(10),
       ),
       child: Text(
         text,
@@ -423,6 +424,7 @@ class ChatBubble extends StatelessWidget {
       );
     }
     final mine = message.isMine;
+    final shape = FeedDeskShape.of(context);
     final background = mine ? scheme.primary : scheme.surfaceContainerHigh;
     final foreground = mine ? scheme.onPrimary : scheme.onSurface;
     final meta = <String>[
@@ -456,10 +458,10 @@ class ChatBubble extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: background,
                     borderRadius: BorderRadiusDirectional.only(
-                      topStart: const Radius.circular(16),
-                      topEnd: const Radius.circular(16),
-                      bottomStart: Radius.circular(mine ? 16 : 4),
-                      bottomEnd: Radius.circular(mine ? 4 : 16),
+                      topStart: shape.radius(16),
+                      topEnd: shape.radius(16),
+                      bottomStart: shape.radius(mine ? 16 : 4),
+                      bottomEnd: shape.radius(mine ? 4 : 16),
                     ),
                   ),
                   child: Column(
@@ -468,11 +470,13 @@ class ChatBubble extends StatelessWidget {
                     children: [
                       for (final attachment in message.localAttachments)
                         _image(
+                          context,
                           Image.memory(attachment.bytes, fit: BoxFit.cover),
                         ),
                       for (final attachment in message.attachments)
                         if (attachment.isImage && attachment.url != null)
                           _image(
+                            context,
                             Image.network(
                               attachment.url!,
                               fit: BoxFit.cover,
@@ -563,10 +567,10 @@ class ChatBubble extends StatelessWidget {
     ),
   );
 
-  Widget _image(Widget image) => Padding(
+  Widget _image(BuildContext context, Widget image) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: FeedDeskShape.of(context).circular(10),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 220, minWidth: 80),
         child: image,

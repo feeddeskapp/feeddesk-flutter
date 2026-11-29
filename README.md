@@ -142,6 +142,15 @@ The body is never recorded. Query values become `[redacted]`, and user info in t
 - **Markdown:** The changelog body is rendered with a small built-in parser (headings, lists, quotes, code, bold, italic, links). HTML is not interpreted; it is shown as text.
 - **Language:** Requested language → mapping (`no/nn → nb`, `iw → he`, `zh-TW/zh-HK/zh-Hant → zh-Hant`, other `zh → zh-Hans`) → `en` → `tr`. Missing keys are filled in through the same chain. `ar`, `ur`, `he` are shown right-to-left.
 
+## Appearance
+
+Colors, corner radius and font come from the server, so the widget can be restyled without an app release. Set them in the panel (Project settings → Widget appearance) or with the MCP tool `update_widget_appearance`.
+
+- **Colors:** separate light and dark palettes (`primary`, `onPrimary`, `accent`, `background`, `surface`, `text`, `mutedText`, `border`). The palette for the resolved theme mode is used; missing keys keep the built-in values.
+- **Corner radius:** 0 to 28 (default 12). Cards, inputs, buttons, sheets, chat bubbles and chips scale with it; circles, avatars, the launcher and badges stay round.
+- **Font:** `fontFamily` is applied to all SDK text. The font must be bundled in your app (`pubspec.yaml` `fonts:`); an unknown family falls back to the default font.
+- **Precedence:** a `brandColor` or `theme` set in code (`FeedDesk.init`, `FeedDesk.setBrandColor`, `FeedDesk.setTheme`) wins over the panel. Without one, the palette `primary` wins over the project brand color.
+
 ## Push and in-app messages
 
 The SDK has no Firebase or APNs dependency; your app forwards the token and notification taps:

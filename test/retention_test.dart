@@ -7,6 +7,9 @@ import 'package:feeddesk_flutter/src/core/retention/retention_api.dart';
 import 'package:feeddesk_flutter/src/core/retention/survey_flow.dart';
 import 'package:feeddesk_flutter/src/feeddesk_client.dart'
     show FeedDeskPresenter;
+import 'package:feeddesk_flutter/src/core/push/inbox_models.dart';
+import 'package:feeddesk_flutter/src/ui/screenshot.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -296,8 +299,10 @@ void main() {
     late FeedDeskClient client;
     late RecordingPresenter presenter;
     late FakeBackend backend;
+    late FakeEngagementApi engagement;
 
     setUp(() {
+      engagement = FakeEngagementApi();
       retention = FakeRetentionApi()
         ..pendingSurvey = const PendingSurvey(
           id: 's-9',
@@ -315,7 +320,7 @@ void main() {
         store: MemoryStore(),
         deviceContext: FakeDeviceContext(),
         accelerationSource: () => const Stream<List<double>>.empty(),
-        engagementApi: FakeEngagementApi(),
+        engagementApi: engagement,
         retentionApi: retention,
         warmUpDelay: null,
       );
@@ -353,6 +358,81 @@ void main() {
       ]);
     });
 
+    test('offer push opens a standalone offer and marks it seen', () async {
+      expect(
+        client.handleNotification({
+          'feeddesk': {
+            'type': 'offer',
+            'id': 'o-1',
+            'offerId': 'o-1',
+            'offeringId': 'winback',
+            'title': 'Size özel %50',
+            'message': '3 ay boyunca yarı fiyat',
+            'impressionId': 'imp-7',
+            'messageId': 'inapp-7',
+            'deepLink': 'feeddesk://offer/o-1',
+          },
+        }),
+        isTrue,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final route = presenter.routes.single;
+      expect(route.offer?.impressionId, 'imp-7');
+      expect(route.offer?.offeringId, 'winback');
+      expect(route.offer?.title, 'Size özel %50');
+      expect(route.isPlain, isFalse);
+      expect(engagement.seen.single, ['inapp-7']);
+    });
+
+    test('offer inbox item opens the offer from its payload', () async {
+      engagement.inboxItems = [
+        const InboxItem(
+          id: 'inapp-9',
+          kind: 'offer',
+          title: 'Size özel %50',
+          deepLink: 'feeddesk://offer/o-1',
+          payload: {
+            'type': 'offer',
+            'id': 'o-1',
+            'offerId': 'o-1',
+            'offeringId': 'winback',
+            'impressionId': 'imp-9',
+          },
+        ),
+      ];
+      await client.refreshInbox(force: true);
+      expect(client.inbox.banner.value?.id, 'inapp-9');
+      expect(client.handleDeepLink(Uri.parse('feeddesk://offer/o-1')), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(presenter.routes.single.offer?.impressionId, 'imp-9');
+      expect(engagement.seen.single, ['inapp-9']);
+
+      presenter.routes.clear();
+      engagement.seen.clear();
+      await client.refreshInbox(force: true);
+      client.inbox.clear();
+      await client.refreshInbox(force: true);
+      final banner = client.inbox.banner.value!;
+      expect(client.openInboxItem(banner), isTrue);
+      expect(presenter.routes.single.offer?.impressionId, 'imp-9');
+      expect(client.inbox.banner.value, isNull);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(engagement.seen.single, ['inapp-9']);
+    });
+
+    test('offer links without an offer payload do nothing', () async {
+      expect(
+        client.handleNotification({
+          'feeddesk': {'type': 'offer', 'id': 'o-1'},
+        }),
+        isFalse,
+      );
+      expect(client.handleDeepLink(Uri.parse('feeddesk://offer/o-1')), isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(presenter.routes, isEmpty);
+      expect(engagement.seen, isEmpty);
+    });
+
     test('identify locale follows the effective SDK language', () async {
       client.setLanguage('de-AT');
       client.identify('user-2');
@@ -360,5 +440,92 @@ void main() {
       expect(client.effectiveLocale, 'de');
       expect(backend.requests.last.json['locale'], 'de');
     });
+  });
+
+  test('offer links are ignored when retention is off', () async {
+    final backend = FakeBackend(
+      (request, _) => FakeBackend.identifyOk('tok-1', {'feedback': true}),
+    );
+    final client = FeedDeskClient(
+      const FeedDeskOptions(key: 'pk_test', captureErrors: false),
+      httpClient: backend.client,
+      store: MemoryStore(),
+      deviceContext: FakeDeviceContext(),
+      accelerationSource: () => const Stream<List<double>>.empty(),
+      engagementApi: FakeEngagementApi(),
+      retentionApi: FakeRetentionApi(),
+      warmUpDelay: null,
+    );
+    addTearDown(client.dispose);
+    final presenter = RecordingPresenter();
+    client.attachPresenter(presenter);
+    client.handleNotification({
+      'feeddesk': {
+        'type': 'offer',
+        'offeringId': 'winback',
+        'impressionId': 'imp-1',
+      },
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(presenter.routes, isEmpty);
+  });
+
+  testWidgets('standalone offer card reports shown, tapped and dismissed', (
+    tester,
+  ) async {
+    final retention = FakeRetentionApi();
+    final client = FeedDeskClient(
+      const FeedDeskOptions(
+        key: 'pk_test',
+        captureErrors: false,
+        language: 'tr',
+      ),
+      httpClient: FakeBackend(
+        (request, _) => FakeBackend.identifyOk('tok-1', {
+          'feedback': true,
+          'retention': true,
+        }),
+      ).client,
+      store: MemoryStore(),
+      deviceContext: FakeDeviceContext(),
+      accelerationSource: () => const Stream<List<double>>.empty(),
+      engagementApi: FakeEngagementApi(),
+      retentionApi: retention,
+      warmUpDelay: null,
+    );
+    addTearDown(client.dispose);
+    final offerings = <String>[];
+    client.setOfferHandler((id) async {
+      offerings.add(id);
+      return FeedDeskOfferResult.cancelled;
+    });
+    await tester.pumpWidget(
+      FeedDeskScope(
+        client: client,
+        showLauncher: false,
+        screenshotCapture: (_) async => const ScreenshotState.failed(),
+        child: const MaterialApp(home: Scaffold(body: Text('Host'))),
+      ),
+    );
+    await tester.runAsync(() => client.session.token());
+    client.open(const FeedDeskRoute.offer(offer));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Size özel %50'), findsOneWidget);
+    expect(find.text('3 ay boyunca yarı fiyat'), findsOneWidget);
+    expect(retention.events, [('imp-1', OfferEventType.shown)]);
+
+    await tester.tap(find.byKey(const ValueKey('feeddesk.offer.cta')));
+    await tester.pumpAndSettle();
+    expect(offerings, ['winback']);
+    expect(retention.events.last, ('imp-1', OfferEventType.tapped));
+
+    await tester.tap(find.byKey(const ValueKey('feeddesk.offer.dismiss')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('feeddesk.offer.imp-1')), findsNothing);
+    expect(
+      retention.events.where((e) => e.$2 == OfferEventType.dismissed),
+      hasLength(1),
+    );
   });
 }

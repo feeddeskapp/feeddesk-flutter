@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/markdown/markdown_parser.dart';
+import '../feeddesk_theme.dart';
 
 class FeedDeskMarkdown extends StatefulWidget {
   const FeedDeskMarkdown(this.data, {super.key, this.onLinkTap});
@@ -170,7 +171,7 @@ class _FeedDeskMarkdownState extends State<FeedDeskMarkdown> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: FeedDeskShape.of(context).circular(8),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/navigation.dart';
 import '../../core/push/inbox_models.dart';
 import '../../feeddesk_client.dart';
 import '../feeddesk_theme.dart';
@@ -47,12 +46,7 @@ class _BannerCard extends StatelessWidget {
   final InboxItem item;
   final Brightness platformBrightness;
 
-  void _open() {
-    final link = item.link;
-    final route = link == null ? null : FeedDeskRoute.fromLink(link);
-    client.inbox.markSeen([item.id]);
-    if (route != null) client.open(route);
-  }
+  void _open() => client.openInboxItem(item);
 
   void _dismiss() => client.inbox.markSeen([item.id]);
 
@@ -63,11 +57,12 @@ class _BannerCard extends StatelessWidget {
       client.themeMode,
       platformBrightness,
     );
-    final theme = FeedDeskThemeBuilder.build(client.brandColor, brightness);
+    final theme = FeedDeskThemeBuilder.forClient(client, brightness);
     final scheme = theme.colorScheme;
     final icon = switch (item.kind) {
       'roadmap_released' => Icons.rocket_launch_outlined,
       'chat_reply' => Icons.forum_outlined,
+      'offer' => Icons.redeem_outlined,
       _ => Icons.mark_chat_unread_outlined,
     };
     return Directionality(
@@ -84,9 +79,9 @@ class _BannerCard extends StatelessWidget {
             child: Material(
               elevation: 6,
               color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: FeedDeskShape.of(context).circular(16),
               child: InkWell(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: FeedDeskShape.of(context).circular(16),
                 onTap: _open,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 4, 8),

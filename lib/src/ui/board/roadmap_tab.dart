@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/board/board_models.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
+import '../feeddesk_theme.dart';
 
 class RoadmapTab extends StatefulWidget {
   const RoadmapTab({super.key, this.highlightId});
@@ -97,7 +98,7 @@ class _RoadmapColumnView extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: FeedDeskShape.of(context).circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -133,7 +134,7 @@ class _RoadmapColumnView extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: scheme.surface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: FeedDeskShape.of(context).circular(12),
                     border: Border.all(
                       color: highlighted
                           ? scheme.primary

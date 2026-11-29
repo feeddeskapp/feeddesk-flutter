@@ -5,6 +5,7 @@ import '../../core/chat/chat_store.dart';
 import '../../feeddesk_client.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
+import '../feeddesk_theme.dart';
 import 'chat_thread_view.dart';
 
 class ChatTab extends StatefulWidget {
@@ -134,9 +135,9 @@ class _ChatTabState extends State<ChatTab> with FeedDeskBackHandler {
                 return Material(
                   key: ValueKey('feeddesk.conversation.${conversation.id}'),
                   color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: FeedDeskShape.of(context).circular(16),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: FeedDeskShape.of(context).circular(16),
                     onTap: () => _open(conversation),
                     child: Padding(
                       padding: const EdgeInsets.all(14),

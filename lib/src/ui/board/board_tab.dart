@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
+import '../feeddesk_theme.dart';
 
 enum _BoardView { list, detail, compose }
 
@@ -251,9 +252,9 @@ class BoardItemCard extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: FeedDeskShape.of(context).circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: FeedDeskShape.of(context).circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -377,14 +378,14 @@ class VoteButton extends StatelessWidget {
         child: Material(
           color: background,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: FeedDeskShape.of(context).circular(12),
             side: BorderSide(
               color: item.voted ? scheme.primary : scheme.outlineVariant,
             ),
           ),
           child: InkWell(
             key: ValueKey('feeddesk.vote.${item.id}'),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: FeedDeskShape.of(context).circular(12),
             onTap: locked || busy ? null : onPressed,
             child: SizedBox(
               width: 52,
@@ -533,7 +534,7 @@ class _BoardDetailViewState extends State<BoardDetailView> {
                   color: comment.fromTeam
                       ? scheme.primaryContainer.withValues(alpha: 0.5)
                       : scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: FeedDeskShape.of(context).circular(12),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

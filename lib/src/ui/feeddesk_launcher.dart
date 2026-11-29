@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../feeddesk.dart';
 import '../feeddesk_client.dart';
+import 'feeddesk_theme.dart';
 
 class FeedDeskLauncher extends StatelessWidget {
   const FeedDeskLauncher({
@@ -18,7 +19,16 @@ class FeedDeskLauncher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final client = FeedDesk.maybeClient;
-    final color = client?.brandColor ?? FeedDeskOptions.navy;
+    final brightness = client == null
+        ? Brightness.light
+        : FeedDeskThemeBuilder.brightnessFor(
+            client.themeMode,
+            MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.light,
+          );
+    final color = client?.brandColorFor(brightness) ?? FeedDeskOptions.navy;
+    final foreground = client == null
+        ? Colors.white
+        : FeedDeskThemeBuilder.launcherForeground(client, brightness);
     final label = client?.strings.t('launcher.label') ?? '';
     return Semantics(
       button: true,
@@ -34,7 +44,7 @@ class FeedDeskLauncher extends StatelessWidget {
           onTap: onPressed ?? () => FeedDesk.show(),
           child: SizedBox.square(
             dimension: size,
-            child: Icon(icon, color: Colors.white, size: size * 0.46),
+            child: Icon(icon, color: foreground, size: size * 0.46),
           ),
         ),
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/retention/offer_presenter.dart';
 import '../../core/retention/retention_api.dart';
 import '../../i18n/feeddesk_strings.dart';
+import '../feeddesk_theme.dart';
 
 class FeedDeskOfferCard extends StatefulWidget {
   const FeedDeskOfferCard({
@@ -88,7 +89,7 @@ class _FeedDeskOfferCardState extends State<FeedDeskOfferCard> {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: scheme.tertiary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: FeedDeskShape.of(context).circular(18),
           border: Border.all(color: scheme.tertiary.withValues(alpha: 0.5)),
         ),
         child: Column(

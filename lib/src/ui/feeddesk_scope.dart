@@ -263,7 +263,7 @@ class _FeedDeskPanelState extends State<FeedDeskPanel>
       client.themeMode,
       MediaQuery.platformBrightnessOf(context),
     );
-    final theme = FeedDeskThemeBuilder.build(client.brandColor, brightness);
+    final theme = FeedDeskThemeBuilder.forClient(client, brightness);
     final direction = strings.isRtl ? TextDirection.rtl : TextDirection.ltr;
 
     return Localizations(
@@ -358,9 +358,9 @@ class _Sheet extends StatelessWidget {
                 child: Material(
                   color: theme.colorScheme.surface,
                   elevation: 8,
-                  shape: const RoundedRectangleBorder(
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
+                      top: FeedDeskShape.of(context).radius(24),
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,

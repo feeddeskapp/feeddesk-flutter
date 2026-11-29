@@ -48,7 +48,7 @@ class FeedDeskLink {
   }
 
   static FeedDeskLink? fromNotification(Map<Object?, Object?> data) {
-    final payload = _payload(data);
+    final payload = notificationPayload(data);
     if (payload == null) return null;
     final deepLink = asString(payload['deepLink']);
     final fromUri = deepLink == null ? null : Uri.tryParse(deepLink);
@@ -63,7 +63,7 @@ class FeedDeskLink {
     );
   }
 
-  static Map<String, Object?>? _payload(Map<Object?, Object?> data) {
+  static Map<String, Object?>? notificationPayload(Map<Object?, Object?> data) {
     final direct = decodeJsonObject(data['feeddesk']);
     if (direct != null) return direct;
     for (final key in const ['data', 'userInfo', 'custom']) {

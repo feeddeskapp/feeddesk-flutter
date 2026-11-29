@@ -10,7 +10,13 @@ export 'src/core/http_client.dart' show FeedDeskHttpClient;
 export 'src/core/key_value_store.dart' show KeyValueStore, MemoryStore;
 export 'src/core/chat/chat_models.dart' show FeedDeskAttachment;
 export 'src/core/models.dart'
-    show FeedbackType, FeedDeskLogLevel, FeedDeskThemeMode, BreadcrumbType;
+    show
+        FeedbackType,
+        FeedDeskLogLevel,
+        FeedDeskThemeMode,
+        BreadcrumbType,
+        FeedDeskAppearance,
+        FeedDeskPalette;
 export 'src/core/navigation.dart' show FeedDeskTab;
 export 'src/core/push/engagement_api.dart'
     show FeedDeskPushPlatform, FeedDeskPushProvider;

@@ -4,6 +4,7 @@ import '../../core/feedback/my_feedback.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
+import '../feeddesk_theme.dart';
 
 class MyFeedbackView extends StatefulWidget {
   const MyFeedbackView({super.key, this.initialId, required this.onBack});
@@ -106,9 +107,9 @@ class _MyFeedbackViewState extends State<MyFeedbackView>
     return Material(
       key: ValueKey('feeddesk.myfeedback.${item.id}'),
       color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: FeedDeskShape.of(context).circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: FeedDeskShape.of(context).circular(16),
         onTap: () => setState(() => _detailId = item.id),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -261,7 +262,7 @@ class _MyFeedbackDetailViewState extends State<MyFeedbackDetailView> {
                 color: comment.fromTeam
                     ? scheme.primaryContainer.withValues(alpha: 0.5)
                     : scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: FeedDeskShape.of(context).circular(12),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../feeddesk_client.dart';
 import '../../i18n/feeddesk_strings.dart';
+import '../feeddesk_theme.dart';
 import 'annotation_painter.dart';
 
 class AnnotatedScreenshot {
@@ -190,7 +191,7 @@ class _AnnotationEditorState extends State<AnnotationEditor> {
                 onPanEnd: (_) => _onPanEnd(),
                 onTapUp: (d) => _onTap(toImage(d.localPosition)),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: FeedDeskShape.of(context).circular(8),
                   child: CustomPaint(size: size, painter: _painter()),
                 ),
               ),

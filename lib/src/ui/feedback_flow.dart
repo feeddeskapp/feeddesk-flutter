@@ -7,6 +7,7 @@ import '../core/models.dart';
 import '../feeddesk_client.dart';
 import '../i18n/feeddesk_strings.dart';
 import 'annotation/annotation_editor.dart';
+import 'feeddesk_theme.dart';
 import 'screenshot.dart';
 
 class FeedDeskHomeEntry {
@@ -461,11 +462,11 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
               image: true,
               label: s.t('screenshot.add'),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: FeedDeskShape.of(context).circular(10),
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border.all(color: scheme.outlineVariant),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: FeedDeskShape.of(context).circular(10),
                   ),
                   child: Image.memory(
                     shot.png!,
@@ -572,9 +573,9 @@ class _HomeTile extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: FeedDeskShape.of(context).circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: FeedDeskShape.of(context).circular(16),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -585,7 +586,7 @@ class _HomeTile extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: FeedDeskShape.of(context).circular(12),
                   ),
                   child: Icon(icon, color: scheme.onPrimaryContainer),
                 ),

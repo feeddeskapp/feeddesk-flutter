@@ -126,6 +126,7 @@ class RemoteConfig {
     this.theme,
     this.showLauncher = true,
     this.shakeToOpen = true,
+    this.appearance = FeedDeskAppearance.empty,
   });
 
   final String? projectId;
@@ -143,6 +144,7 @@ class RemoteConfig {
   final FeedDeskThemeMode? theme;
   final bool showLauncher;
   final bool shakeToOpen;
+  final FeedDeskAppearance appearance;
 
   factory RemoteConfig.fromJson(Map<String, Object?> json) {
     Map<String, Object?> section(String name) {
@@ -175,8 +177,134 @@ class RemoteConfig {
       theme: FeedDeskThemeMode.fromWire(widget['theme']),
       showLauncher: flag(widget, 'showLauncher', true),
       shakeToOpen: flag(widget, 'shakeToOpen', true),
+      appearance: FeedDeskAppearance.fromJson(widget['appearance']),
     );
   }
+}
+
+class FeedDeskPalette {
+  const FeedDeskPalette({
+    this.primary,
+    this.onPrimary,
+    this.accent,
+    this.background,
+    this.surface,
+    this.text,
+    this.mutedText,
+    this.border,
+  });
+
+  static const empty = FeedDeskPalette();
+
+  final Color? primary;
+  final Color? onPrimary;
+  final Color? accent;
+  final Color? background;
+  final Color? surface;
+  final Color? text;
+  final Color? mutedText;
+  final Color? border;
+
+  factory FeedDeskPalette.fromJson(Object? json) {
+    if (json is! Map) return empty;
+    Color? color(String key) => parseHexColor(json[key]);
+    return FeedDeskPalette(
+      primary: color('primary'),
+      onPrimary: color('onPrimary'),
+      accent: color('accent'),
+      background: color('background'),
+      surface: color('surface'),
+      text: color('text'),
+      mutedText: color('mutedText'),
+      border: color('border'),
+    );
+  }
+
+  List<Color?> get _values => [
+    primary,
+    onPrimary,
+    accent,
+    background,
+    surface,
+    text,
+    mutedText,
+    border,
+  ];
+
+  bool get isEmpty => _values.every((value) => value == null);
+
+  @override
+  bool operator ==(Object other) =>
+      other is FeedDeskPalette && _listEquals(other._values, _values);
+
+  @override
+  int get hashCode => Object.hashAll(_values);
+}
+
+class FeedDeskAppearance {
+  const FeedDeskAppearance({
+    this.fontFamily,
+    this.cornerRadius,
+    this.light = FeedDeskPalette.empty,
+    this.dark = FeedDeskPalette.empty,
+  });
+
+  static const empty = FeedDeskAppearance();
+  static const defaultCornerRadius = 12;
+  static const maxCornerRadius = 28;
+
+  final String? fontFamily;
+  final int? cornerRadius;
+  final FeedDeskPalette light;
+  final FeedDeskPalette dark;
+
+  factory FeedDeskAppearance.fromJson(Object? json) {
+    if (json is! Map) return empty;
+    final font = json['fontFamily'];
+    final radius = json['cornerRadius'];
+    final colors = json['colors'];
+    final palettes = colors is Map ? colors : const {};
+    return FeedDeskAppearance(
+      fontFamily: font is String && font.trim().isNotEmpty ? font.trim() : null,
+      cornerRadius:
+          radius is num &&
+              radius.isFinite &&
+              radius >= 0 &&
+              radius <= maxCornerRadius
+          ? radius.round()
+          : null,
+      light: FeedDeskPalette.fromJson(palettes['light']),
+      dark: FeedDeskPalette.fromJson(palettes['dark']),
+    );
+  }
+
+  FeedDeskPalette paletteFor(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  bool get isEmpty =>
+      fontFamily == null &&
+      cornerRadius == null &&
+      light.isEmpty &&
+      dark.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FeedDeskAppearance &&
+      other.fontFamily == fontFamily &&
+      other.cornerRadius == cornerRadius &&
+      other.light == light &&
+      other.dark == dark;
+
+  @override
+  int get hashCode => Object.hash(fontFamily, cornerRadius, light, dark);
+}
+
+bool _listEquals(List<Object?> a, List<Object?> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 Color? parseHexColor(Object? value) {

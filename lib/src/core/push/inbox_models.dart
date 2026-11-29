@@ -16,6 +16,7 @@ class InboxItem {
     'roadmap_released',
     'feedback_reply',
     'chat_reply',
+    'offer',
   };
 
   final String id;

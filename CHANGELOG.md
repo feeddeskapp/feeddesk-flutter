@@ -1,9 +1,11 @@
 ## Unreleased
 
+- Remote widget appearance: `widget.appearance` from the config (light/dark palettes, corner radius, font family) styles the panel, in-app banner and launcher; a `brandColor` or theme set in code still wins. `FeedDeskAppearance` / `FeedDeskPalette` models, `FeedDeskClient.appearance` and `brandColorFor()`.
 - `FeedDesk.show(tab:, exclusive: true)` and `FeedDesk.show(tabs: [...])` open the panel with only the requested tabs (intersected with the server's enabled tabs, in the requested order); a single tab hides the tab bar and the tab keeps its own header.
 - `FeedDeskSupportSection`: ready-made settings list with one row per enabled tab, descriptions and a chat unread badge.
 - `FeedDeskClient.chatUnreadCount`, `activeTabRestriction`, `supportTabs()`.
 - Chat: team messages with `payload.actions` show buttons that open a widget section (feedback, bug report, feature request, requests board, roadmap, what's new); sections the server turned off are hidden.
+- Win-back offers: `handleNotification` / `handleDeepLink` with an `offer` link (push data or `GET /sdk/v1/inbox` item payload) open a standalone offer card when `features.retention` is on; shown, tapped and dismissed (including closing the sheet) are reported, and the tap goes to `onOfferTapped` / the RevenueCat add-on. Offer inbox items also show in the in-app banner (gift icon), so the offer is reachable without push. Links without an offer payload are ignored. `FeedDeskClient.openInboxItem()` opens any inbox item and marks it seen.
 
 ## 0.3.1
 

@@ -21,6 +21,7 @@ import 'core/pii_masker.dart';
 import 'core/push/engagement_api.dart';
 import 'core/push/feeddesk_link.dart';
 import 'core/push/inbox_controller.dart';
+import 'core/push/inbox_models.dart';
 import 'core/realtime/realtime_client.dart';
 import 'core/realtime/realtime_connection.dart';
 import 'core/retention/offer_presenter.dart';
@@ -242,6 +243,14 @@ class FeedDeskClient extends ChangeNotifier {
   Color get brandColor =>
       _brandColor ?? remoteConfig?.brandColor ?? FeedDeskOptions.navy;
 
+  FeedDeskAppearance get appearance =>
+      remoteConfig?.appearance ?? FeedDeskAppearance.empty;
+
+  bool get hasLocalBrandColor => _brandColor != null;
+
+  Color brandColorFor(Brightness brightness) =>
+      _brandColor ?? appearance.paletteFor(brightness).primary ?? brandColor;
+
   PiiMasker get masker => PiiMasker(
     enabled: options.piiMasking ?? remoteConfig?.piiMasking ?? true,
   );
@@ -452,17 +461,68 @@ class FeedDeskClient extends ChangeNotifier {
 
   bool handleNotification(Map<Object?, Object?> data) {
     final link = FeedDeskLink.fromNotification(data);
-    return link != null && _openLink(link);
+    if (link == null) return false;
+    return _openLink(
+      link,
+      offer: RetentionOffer.fromJson(FeedDeskLink.notificationPayload(data)),
+    );
   }
 
-  bool _openLink(FeedDeskLink link) {
-    unawaited(_markLinkSeen(link));
+  bool openInboxItem(InboxItem item) {
+    final link = item.link;
+    final offer = RetentionOffer.fromJson(item.payload);
+    unawaited(inbox.markSeen([item.id]));
+    return link != null && _openLink(link, offer: offer, markSeen: false);
+  }
+
+  RetentionOffer? _inboxOffer(FeedDeskLink link) {
+    for (final item in inbox.items.value) {
+      if (!item.matches(link)) continue;
+      final offer = RetentionOffer.fromJson(item.payload);
+      if (offer != null) return offer;
+    }
+    return null;
+  }
+
+  bool _openLink(
+    FeedDeskLink link, {
+    RetentionOffer? offer,
+    bool markSeen = true,
+  }) {
+    if (link.type == FeedDeskLinkType.offer) {
+      final resolved = offer ?? _inboxOffer(link);
+      if (resolved == null) return false;
+      if (markSeen) unawaited(_markLinkSeen(link));
+      _openOffer(resolved);
+      return true;
+    }
+    if (markSeen) unawaited(_markLinkSeen(link));
     final route = FeedDeskRoute.fromLink(link);
     if (route == null) return false;
     final surveyId = route.surveyId;
     if (surveyId != null) _surveysPresented.add(surveyId);
     open(route);
     return true;
+  }
+
+  void _openOffer(RetentionOffer offer) {
+    final config = remoteConfig;
+    if (config == null) {
+      unawaited(_openOfferWhenConfigured(offer));
+      return;
+    }
+    if (config.retentionEnabled) open(FeedDeskRoute.offer(offer));
+  }
+
+  Future<void> _openOfferWhenConfigured(RetentionOffer offer) async {
+    try {
+      await session.token();
+    } catch (_) {
+      return;
+    }
+    if (remoteConfig?.retentionEnabled ?? false) {
+      open(FeedDeskRoute.offer(offer));
+    }
   }
 
   Future<void> _markLinkSeen(FeedDeskLink link) async {
