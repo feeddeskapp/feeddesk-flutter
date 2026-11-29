@@ -105,7 +105,13 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _messages(context, s)),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => FocusScope.of(context).unfocus(),
+                child: _messages(context, s),
+              ),
+            ),
             if (thread.teamTyping)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
