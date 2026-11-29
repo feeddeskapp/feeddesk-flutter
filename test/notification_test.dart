@@ -142,7 +142,7 @@ void main() {
           isTrue,
         );
         expect(presenter.routes.single.tab, FeedDeskTab.chat);
-        expect(presenter.routes.single.itemId, 'conv-1');
+        expect(presenter.routes.single.itemId, isNull);
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(engagement.seen.single, ['inapp-1']);
       },

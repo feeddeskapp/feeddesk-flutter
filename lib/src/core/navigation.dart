@@ -55,10 +55,7 @@ class FeedDeskRoute {
       restriction == null;
 
   static FeedDeskRoute? fromLink(FeedDeskLink link) => switch (link.type) {
-    FeedDeskLinkType.chat => FeedDeskRoute(
-      tab: FeedDeskTab.chat,
-      itemId: link.id,
-    ),
+    FeedDeskLinkType.chat => const FeedDeskRoute(tab: FeedDeskTab.chat),
     FeedDeskLinkType.roadmap => FeedDeskRoute(
       tab: FeedDeskTab.roadmap,
       itemId: link.id,

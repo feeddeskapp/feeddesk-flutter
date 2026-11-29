@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/chat/chat_action.dart';
 import '../../core/chat/chat_models.dart';
 import '../../core/chat/chat_store.dart';
+import '../../core/chat/message_timeline.dart';
 import '../../core/push/inbox_controller.dart';
 import '../../core/retention/offer_presenter.dart';
 import '../../core/retention/retention_api.dart';
@@ -37,7 +38,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     thread.visible = true;
     _scroll.addListener(_onScroll);
     thread.addListener(_onThreadChanged);
-    if (!thread.isNew) thread.load();
+    thread.load();
   }
 
   @override
@@ -47,10 +48,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     _forgetInbox();
   }
 
-  void _forgetInbox() {
-    final id = thread.conversationId;
-    if (id != null) _inbox?.forgetChat(id);
-  }
+  void _forgetInbox() => _inbox?.forgetChats();
 
   void _onThreadChanged() {
     if (mounted) _forgetInbox();
@@ -73,7 +71,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     final text = _input.text;
     final attachments = List.of(_attachments);
     if (text.trim().isEmpty && attachments.isEmpty) return;
-    if (thread.isNew && text.trim().isEmpty) return;
     _input.clear();
     setState(() {
       _attachments.clear();
@@ -105,7 +102,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     return ListenableBuilder(
       listenable: thread,
       builder: (context, _) {
-        final conversation = thread.conversation;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -124,8 +120,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                   ),
                 ),
               ),
-            if (conversation?.isClosed ?? false)
-              _Notice(text: s.t('chat.closed')),
             _composer(context, s),
           ],
         );
@@ -182,7 +176,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         final message = reversed[index];
         final client = FeedDeskSheetContext.of(context).client;
         final tabs = client.availableTabs;
-        return ChatBubble(
+        final bubble = ChatBubble(
           key: ValueKey('feeddesk.message.${message.id}'),
           message: message,
           strings: s,
@@ -194,6 +188,22 @@ class _ChatThreadViewState extends State<ChatThreadView> {
               if (tabs.contains(action.tab)) action,
           ],
           onAction: (action) => client.open(action.route),
+        );
+        if (!MessageTimeline.startsConversation(
+          messages,
+          messages.length - 1 - index,
+        )) {
+          return bubble;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConversationDivider(
+              key: ValueKey('feeddesk.chat.divider.${message.id}'),
+              date: message.createdAt,
+            ),
+            bubble,
+          ],
         );
       },
     );
@@ -335,25 +345,34 @@ class _ChatThreadViewState extends State<ChatThreadView> {
   }
 }
 
-class _Notice extends StatelessWidget {
-  const _Notice({required this.text});
+class ConversationDivider extends StatelessWidget {
+  const ConversationDivider({super.key, required this.date});
 
-  final String text;
+  final DateTime date;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: FeedDeskShape.of(context).circular(10),
-      ),
-      child: Text(
-        text,
-        style: theme.textTheme.bodySmall,
-        textAlign: TextAlign.center,
+    final scheme = theme.colorScheme;
+    final line = Expanded(
+      child: Divider(height: 1, color: scheme.outlineVariant),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      child: Row(
+        children: [
+          line,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              formatDate(context, date),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          line,
+        ],
       ),
     );
   }

@@ -75,22 +75,7 @@ http.Response respond(RecordedRequest request) {
   if (path == '/sdk/v1/chat/status') {
     return FakeBackend.json(200, {'enabled': true, 'online': true});
   }
-  if (path == '/sdk/v1/conversations') {
-    return FakeBackend.json(200, {
-      'items': [
-        {
-          'id': 'c1',
-          'status': 'open',
-          'subject': null,
-          'lastMessageAt': _now,
-          'lastMessagePreview': 'Merhaba',
-          'unread': 1,
-          'createdAt': _now,
-        },
-      ],
-    });
-  }
-  if (path == '/sdk/v1/conversations/c1/messages') {
+  if (path == '/sdk/v1/chat/messages') {
     return FakeBackend.json(200, {
       'items': [
         {
@@ -105,6 +90,7 @@ http.Response respond(RecordedRequest request) {
       ],
       'hasMore': false,
       'nextBefore': null,
+      'unread': 1,
     });
   }
   if (path == '/sdk/v1/inbox') return FakeBackend.json(200, {'items': []});
@@ -183,7 +169,7 @@ void main() {
 
   testWidgets('chat thread receives a realtime team reply', (tester) async {
     final env = await pumpTabs(tester);
-    env.client.openChat(conversationId: 'c1');
+    env.client.openChat();
     await tester.pumpAndSettle();
     expect(
       find.text('Ekip çevrim içi, genellikle birkaç dakikada yanıt verir.'),
@@ -213,8 +199,37 @@ void main() {
     expect(find.text('Size nasıl yardımcı olabilirim?'), findsOneWidget);
     expect(find.text('Ayşe yazıyor…'), findsNothing);
     expect(
-      env.backend.paths.where((p) => p == '/sdk/v1/conversations/c1/read'),
+      env.backend.paths.where((p) => p == '/sdk/v1/chat/read'),
       isNotEmpty,
+    );
+
+    expect(find.byKey(const ValueKey('feeddesk.chat.input')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.divider.m3')),
+      findsNothing,
+    );
+    env.socket.server('message', {
+      'conversationId': 'c2',
+      'message': {
+        'id': 'm3',
+        'conversationId': 'c2',
+        'sender': 'team',
+        'kind': 'text',
+        'body': 'Yeni konu',
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'senderName': 'Ayşe',
+        'attachments': [],
+      },
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Yeni konu'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.divider.m3')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.divider.m2')),
+      findsNothing,
     );
 
     env.client.hide();

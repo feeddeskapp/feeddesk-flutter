@@ -20,13 +20,6 @@ class ChatMessageEvent extends ChatRealtimeEvent {
   final ChatMessage message;
 }
 
-class ChatConversationEvent extends ChatRealtimeEvent {
-  const ChatConversationEvent(super.conversationId, {this.status, this.unread});
-
-  final String? status;
-  final int? unread;
-}
-
 class ChatTypingEvent extends ChatRealtimeEvent {
   const ChatTypingEvent(super.conversationId, {this.name});
 
@@ -73,14 +66,6 @@ class RealtimeClient {
               ? parsed.copyWith(conversationId: conversationId)
               : parsed,
         );
-      case 'conversation':
-        final id = asString(data['id']);
-        if (id == null) return null;
-        return ChatConversationEvent(
-          id,
-          status: asString(data['status']),
-          unread: asIntOrNull(data['unread']),
-        );
       case 'typing':
         final id = asString(data['conversationId']);
         if (id == null) return null;
@@ -125,8 +110,7 @@ class RealtimeClient {
     if (_holders == 0) _close();
   }
 
-  void emitTyping(String conversationId) =>
-      _connection?.emit('typing', {'conversationId': conversationId});
+  void emitTyping() => _connection?.emit('typing', const {});
 
   Future<void> reconnect() async {
     if (!isActive) return;

@@ -39,28 +39,23 @@ Map<String, Object?> wire(
 ChatMessage msg(String id, {String sender = 'team', int minute = 0}) =>
     ChatMessage.fromJson(wire(id, sender: sender, minute: minute));
 
+ChatMessage msgIn(String id, String conversationId, {int minute = 0}) =>
+    ChatMessage.fromJson(
+      wire(id, minute: minute, conversationId: conversationId),
+    );
+
 class FakeChatApi implements ChatApi {
-  final Map<String, List<ChatMessage>> pages = {};
-  final List<String> reads = [];
   final List<String?> beforeCalls = [];
+  final List<Map<String, Object?>?> contexts = [];
   Completer<ChatMessage>? pendingSend;
+  int reads = 0;
   int uploads = 0;
 
   @override
-  Future<List<Conversation>> conversations() async => [
-    Conversation(id: 'c1', lastMessageAt: t0, unread: 1),
-  ];
+  Future<void> markRead() async => reads++;
 
   @override
-  Future<void> markRead(String conversationId) async =>
-      reads.add(conversationId);
-
-  @override
-  Future<MessagePage> messages(
-    String conversationId, {
-    String? before,
-    int limit = 30,
-  }) async {
+  Future<MessagePage> messages({String? before, int limit = 30}) async {
     beforeCalls.add(before);
     if (before == null) {
       return MessagePage(
@@ -70,32 +65,24 @@ class FakeChatApi implements ChatApi {
         ],
         hasMore: true,
         nextBefore: 'm3',
+        unread: 1,
       );
     }
-    return MessagePage(items: [msg('m1', minute: 1), msg('m2', minute: 2)]);
+    return MessagePage(
+      items: [msgIn('m1', 'c0', minute: 1), msg('m2', minute: 2)],
+    );
   }
 
   @override
-  Future<ChatMessage> send(
-    String conversationId, {
+  Future<ChatMessage> send({
     String? body,
     List<String> attachmentIds = const [],
+    Map<String, Object?>? context,
   }) {
+    contexts.add(context);
     final completer = pendingSend = Completer<ChatMessage>();
     return completer.future;
   }
-
-  @override
-  Future<StartedConversation> start({
-    required String message,
-    List<String> attachmentIds = const [],
-    Map<String, Object?>? context,
-  }) async => StartedConversation(
-    conversation: const Conversation(id: 'c2'),
-    message: ChatMessage.fromJson(
-      wire('n1', sender: 'end_user', body: message, conversationId: 'c2'),
-    ),
-  );
 
   @override
   Future<ChatStatus> status() async => const ChatStatus(online: true);
@@ -139,7 +126,12 @@ build() {
     connectionFactory: (_) => socket,
   );
   final chatApi = FakeChatApi();
-  final store = ChatStore(api: chatApi, realtime: realtime, clock: () => t0);
+  final store = ChatStore(
+    api: chatApi,
+    realtime: realtime,
+    clock: () => t0,
+    context: () async => {'screen': 'home'},
+  );
   return (store: store, api: chatApi, socket: socket, backend: backend);
 }
 
@@ -172,17 +164,18 @@ void main() {
     'REST response and socket echo of the same message appear once',
     () async {
       final env = build();
-      final thread = env.store.thread('c1');
+      final thread = env.store.thread;
       env.store.realtime.acquire();
-      await env.store.refreshConversations();
       await thread.load();
       await flush();
       expect(thread.messages.map((m) => m.id), ['m3', 'm4']);
+      expect(env.store.unread.value, 1);
 
       final sending = thread.send('Merhaba');
       await flush();
       expect(thread.messages.last.isLocal, isTrue);
       expect(thread.messages.last.pending, isTrue);
+      expect(env.api.contexts.single, {'screen': 'home'});
 
       env.socket.server('message', {
         'conversationId': 'c1',
@@ -213,11 +206,10 @@ void main() {
     () async {
       final env = build();
       env.store.realtime.acquire();
-      await env.store.refreshConversations();
-      final thread = env.store.thread('c1')..visible = true;
+      final thread = env.store.thread..visible = true;
       await thread.load();
       await flush();
-      expect(env.api.reads, ['c1']);
+      expect(env.api.reads, 1);
       expect(env.store.unread.value, 0);
 
       await thread.loadOlder();
@@ -236,7 +228,7 @@ void main() {
       await flush();
       expect(thread.teamTyping, isFalse);
       expect(thread.messages.last.id, 'm6');
-      expect(env.api.reads.length, 2);
+      expect(env.api.reads, 2);
 
       expect(thread.lastRead, isNull);
       env.socket.server('read', {
@@ -247,40 +239,50 @@ void main() {
 
       thread.visible = false;
       env.socket.server('message', {
-        'conversationId': 'c1',
-        'message': wire('m7', minute: 8),
+        'conversationId': 'c2',
+        'message': wire('m7', minute: 8, conversationId: 'c2'),
       });
-      expect(env.store.conversation('c1')!.unread, 1);
       expect(env.store.unread.value, 1);
-
-      env.socket.server('conversation', {
-        'id': 'c1',
-        'status': 'closed',
-        'unread': 1,
-      });
-      expect(env.store.conversation('c1')!.isClosed, isTrue);
+      expect(thread.messages.last.id, 'm7');
       env.store.dispose();
     },
   );
 
+  test('divider marks where a new conversation starts', () {
+    final messages = MessageTimeline.merge(const [], [
+      msgIn('a', 'c1', minute: 1),
+      msgIn('b', 'c1', minute: 2),
+      msgIn('c', 'c2', minute: 3),
+      ChatMessage(
+        id: '${ChatMessage.localPrefix}1',
+        conversationId: '',
+        sender: ChatSender.endUser,
+        createdAt: t0,
+      ),
+    ]);
+    expect(
+      [
+        for (var i = 0; i < messages.length; i++)
+          MessageTimeline.startsConversation(messages, i),
+      ],
+      [false, false, true, false],
+    );
+  });
+
   test(
-    'first message starts a conversation and outgoing typing is throttled',
+    'empty messages are not sent and outgoing typing is throttled',
     () async {
       final env = build();
       env.store.realtime.acquire();
       await flush();
-      final thread = env.store.thread(null);
+      final thread = env.store.thread;
       expect(await thread.send('   '), isFalse);
-      expect(await thread.send('Yardım'), isTrue);
-      expect(thread.conversationId, 'c2');
-      expect(env.store.conversation('c2'), isNotNull);
-      expect(identical(env.store.thread('c2'), thread), isTrue);
 
       thread.userTyping();
       thread.userTyping();
       expect(env.socket.emitted.length, 1);
       expect(env.socket.emitted.single.$1, 'typing');
-      expect(env.socket.emitted.single.$2, {'conversationId': 'c2'});
+      expect(env.socket.emitted.single.$2, isEmpty);
       env.store.dispose();
     },
   );

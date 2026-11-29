@@ -104,13 +104,7 @@ class FeedDesk {
     client.show(tab: tab, type: type, exclusive: exclusive, tabs: tabs);
   }
 
-  static void openChat({
-    String? conversationId,
-    bool newConversation = false,
-  }) => _client?.openChat(
-    conversationId: conversationId,
-    newConversation: newConversation,
-  );
+  static void openChat() => _client?.openChat();
 
   static final ValueNotifier<int> _noUnread = ValueNotifier(0);
 

@@ -78,7 +78,7 @@ await FeedDesk.init(
 | `FeedDesk.show({tab, type})` | Opens the panel. `tab`: `FeedDeskTab.feedback|board|roadmap|changelog|chat`; if `type` is given, it goes straight to the feedback form. If a disabled tab is requested, the first enabled tab is shown |
 | `FeedDesk.show(tab: tab, exclusive: true)` | Opens the panel with only that tab; the tab bar is hidden and the tab keeps its own header |
 | `FeedDesk.show(tabs: [a, b])` | Opens the panel with only these tabs (in this order, the first one selected). Tabs disabled on the server are dropped; if none is left, all enabled tabs are shown and a warning is logged. The restriction lasts until the panel closes; a new `show` replaces it, and `openChat`, notifications and deep links open unrestricted |
-| `FeedDesk.openChat({conversationId, newConversation})` | Opens the chat tab (optionally with a specific conversation) |
+| `FeedDesk.openChat()` | Opens the chat tab on the user's single continuous chat thread |
 | `FeedDesk.unreadCount` | `ValueListenable<int>`: unseen in-app messages + unread chat replies (for a badge) |
 | `FeedDesk.setPushToken(token, {platform, provider, sandbox})` | `POST /sdk/v1/push-token`. Default: iOS → `apns`, Android → `fcm`. Registered again after `identify`/`reset` |
 | `FeedDesk.removePushToken([token])` | Deletes the token |

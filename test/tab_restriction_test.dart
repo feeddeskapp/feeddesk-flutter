@@ -193,7 +193,7 @@ void main() {
 
     test('push, deep link and openChat present unrestricted', () {
       client.show(tab: FeedDeskTab.roadmap, exclusive: true);
-      client.openChat(conversationId: 'c1');
+      client.openChat();
       expect(client.activeTabRestriction, isNull);
       expect(presenter.routes.last.tab, FeedDeskTab.chat);
 

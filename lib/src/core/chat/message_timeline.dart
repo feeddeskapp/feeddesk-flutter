@@ -28,12 +28,17 @@ class MessageTimeline {
 
   static List<ChatMessage> markRead(
     List<ChatMessage> existing,
-    DateTime readAt,
-  ) {
+    DateTime readAt, {
+    String? conversationId,
+  }) {
     var changed = false;
     final result = [
       for (final message in existing)
-        if (message.isMine && !message.isLocal && message.readAt == null)
+        if (message.isMine &&
+            !message.isLocal &&
+            message.readAt == null &&
+            (conversationId == null ||
+                message.conversationId == conversationId))
           () {
             changed = true;
             return message.copyWith(readAt: readAt);
@@ -62,5 +67,12 @@ class MessageTimeline {
       }
     }
     return null;
+  }
+
+  static bool startsConversation(List<ChatMessage> messages, int index) {
+    if (index <= 0 || index >= messages.length) return false;
+    final previous = messages[index - 1].conversationId;
+    final current = messages[index].conversationId;
+    return previous.isNotEmpty && current.isNotEmpty && previous != current;
   }
 }

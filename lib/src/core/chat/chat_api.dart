@@ -1,32 +1,19 @@
 import '../api_client.dart';
-import '../json.dart';
 import '../session.dart';
 import 'chat_models.dart';
 
 abstract interface class ChatApi {
   Future<ChatStatus> status();
 
-  Future<List<Conversation>> conversations();
+  Future<MessagePage> messages({String? before, int limit = 30});
 
-  Future<StartedConversation> start({
-    required String message,
+  Future<ChatMessage> send({
+    String? body,
     List<String> attachmentIds = const [],
     Map<String, Object?>? context,
   });
 
-  Future<MessagePage> messages(
-    String conversationId, {
-    String? before,
-    int limit = 30,
-  });
-
-  Future<ChatMessage> send(
-    String conversationId, {
-    String? body,
-    List<String> attachmentIds = const [],
-  });
-
-  Future<void> markRead(String conversationId);
+  Future<void> markRead();
 
   Future<String> upload(FeedDeskAttachment attachment);
 }
@@ -47,71 +34,40 @@ class RestChatApi implements ChatApi {
         api.request(method, path, token: token, body: body, query: query),
   );
 
-  static String _id(String id) => Uri.encodeComponent(id);
-
   @override
   Future<ChatStatus> status() async =>
       ChatStatus.fromJson(await _call('GET', '/chat/status'));
 
   @override
-  Future<List<Conversation>> conversations() async {
-    final json = await _call('GET', '/conversations');
-    return asMapList(json['items']).map(Conversation.fromJson).toList();
-  }
+  Future<MessagePage> messages({String? before, int limit = 30}) async =>
+      MessagePage.fromJson(
+        await _call(
+          'GET',
+          '/chat/messages',
+          query: {'limit': '$limit', 'before': ?before},
+        ),
+      );
 
   @override
-  Future<StartedConversation> start({
-    required String message,
-    List<String> attachmentIds = const [],
-    Map<String, Object?>? context,
-  }) async {
-    final json = await _call(
-      'POST',
-      '/conversations',
-      body: {
-        'message': message,
-        if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
-        if (context != null && context.isNotEmpty) 'context': context,
-      },
-    );
-    return StartedConversation(
-      conversation: Conversation.fromJson(asMap(json['conversation'])),
-      message: ChatMessage.fromJson(asMap(json['message'])),
-    );
-  }
-
-  @override
-  Future<MessagePage> messages(
-    String conversationId, {
-    String? before,
-    int limit = 30,
-  }) async => MessagePage.fromJson(
-    await _call(
-      'GET',
-      '/conversations/${_id(conversationId)}/messages',
-      query: {'limit': '$limit', 'before': ?before},
-    ),
-  );
-
-  @override
-  Future<ChatMessage> send(
-    String conversationId, {
+  Future<ChatMessage> send({
     String? body,
     List<String> attachmentIds = const [],
+    Map<String, Object?>? context,
   }) async => ChatMessage.fromJson(
     await _call(
       'POST',
-      '/conversations/${_id(conversationId)}/messages',
+      '/chat/messages',
       body: {
         if (body != null && body.isNotEmpty) 'body': body,
         if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
+        if (context != null && context.isNotEmpty) 'context': context,
       },
     ),
   );
 
   @override
-  Future<void> markRead(String conversationId) async {
-    await _call('POST', '/conversations/${_id(conversationId)}/read');
+  Future<void> markRead() async {
+    await _call('POST', '/chat/read');
   }
 
   @override

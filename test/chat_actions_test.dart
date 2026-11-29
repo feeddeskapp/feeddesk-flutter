@@ -86,7 +86,7 @@ void main() {
     tester,
   ) async {
     final env = await pumpTabs(tester);
-    env.client.openChat(conversationId: 'c1');
+    env.client.openChat();
     await tester.pumpAndSettle();
 
     env.socket.server('message', {
@@ -170,7 +170,7 @@ void main() {
   ) async {
     final env = await pumpTabs(tester);
     env.client.show(tab: FeedDeskTab.chat, exclusive: true);
-    env.client.openChat(conversationId: 'c1');
+    env.client.openChat();
     await tester.pumpAndSettle();
 
     env.socket.server('message', {

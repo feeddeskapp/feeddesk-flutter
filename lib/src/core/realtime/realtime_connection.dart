@@ -32,13 +32,7 @@ typedef RealtimeConnectionFactory = RealtimeConnection Function(Uri uri);
 class SocketIoConnection implements RealtimeConnection {
   SocketIoConnection(this.uri);
 
-  static const serverEvents = [
-    'ready',
-    'message',
-    'conversation',
-    'typing',
-    'read',
-  ];
+  static const serverEvents = ['ready', 'message', 'typing', 'read'];
 
   final Uri uri;
   final StreamController<RealtimeEvent> _events =

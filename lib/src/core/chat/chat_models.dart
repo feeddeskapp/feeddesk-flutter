@@ -136,53 +136,6 @@ class ChatMessage {
   );
 }
 
-class Conversation {
-  const Conversation({
-    required this.id,
-    this.status = 'open',
-    this.subject,
-    this.lastMessageAt,
-    this.lastMessagePreview,
-    this.unread = 0,
-    this.createdAt,
-  });
-
-  final String id;
-  final String status;
-  final String? subject;
-  final DateTime? lastMessageAt;
-  final String? lastMessagePreview;
-  final int unread;
-  final DateTime? createdAt;
-
-  bool get isClosed => status == 'closed';
-
-  Conversation copyWith({
-    String? status,
-    int? unread,
-    DateTime? lastMessageAt,
-    String? lastMessagePreview,
-  }) => Conversation(
-    id: id,
-    status: status ?? this.status,
-    subject: subject,
-    lastMessageAt: lastMessageAt ?? this.lastMessageAt,
-    lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
-    unread: unread ?? this.unread,
-    createdAt: createdAt,
-  );
-
-  factory Conversation.fromJson(Map<String, Object?> json) => Conversation(
-    id: asString(json['id']) ?? '',
-    status: asString(json['status']) ?? 'open',
-    subject: asString(json['subject']),
-    lastMessageAt: asDate(json['lastMessageAt']),
-    lastMessagePreview: asString(json['lastMessagePreview']),
-    unread: asInt(json['unread']),
-    createdAt: asDate(json['createdAt']),
-  );
-}
-
 class ChatStatus {
   const ChatStatus({this.enabled = true, this.online = false});
 
@@ -200,27 +153,20 @@ class MessagePage {
     required this.items,
     this.hasMore = false,
     this.nextBefore,
+    this.unread = 0,
   });
 
   final List<ChatMessage> items;
   final bool hasMore;
   final String? nextBefore;
+  final int unread;
 
   factory MessagePage.fromJson(Map<String, Object?> json) => MessagePage(
     items: asMapList(json['items']).map(ChatMessage.fromJson).toList(),
     hasMore: asBool(json['hasMore']),
     nextBefore: asString(json['nextBefore']),
+    unread: asInt(json['unread']),
   );
-}
-
-class StartedConversation {
-  const StartedConversation({
-    required this.conversation,
-    required this.message,
-  });
-
-  final Conversation conversation;
-  final ChatMessage message;
 }
 
 class FeedDeskAttachment {

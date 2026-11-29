@@ -63,10 +63,8 @@ class InboxController {
     return markSeen(ids);
   }
 
-  void forgetChat(String conversationId) {
-    final remaining = items.value
-        .where((item) => !(item.isChat && item.payload['id'] == conversationId))
-        .toList();
+  void forgetChats() {
+    final remaining = items.value.where((item) => !item.isChat).toList();
     if (remaining.length == items.value.length) return;
     for (final item in items.value) {
       if (!remaining.contains(item)) _seen.add(item.id);

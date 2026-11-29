@@ -408,13 +408,7 @@ class FeedDeskClient extends ChangeNotifier {
     ),
   );
 
-  void openChat({String? conversationId, bool newConversation = false}) => open(
-    FeedDeskRoute(
-      tab: FeedDeskTab.chat,
-      itemId: conversationId,
-      compose: newConversation,
-    ),
-  );
+  void openChat() => open(const FeedDeskRoute(tab: FeedDeskTab.chat));
 
   void open(FeedDeskRoute route) {
     final presenter = _presenter;

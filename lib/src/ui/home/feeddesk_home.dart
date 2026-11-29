@@ -163,11 +163,7 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
         key: key,
         highlightId: route.itemId,
       ),
-      FeedDeskTab.chat => ChatTab(
-        key: key,
-        conversationId: route.itemId,
-        compose: route.compose,
-      ),
+      FeedDeskTab.chat => ChatTab(key: key),
     };
   }
 
