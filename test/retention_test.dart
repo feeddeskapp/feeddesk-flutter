@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:feeddesk_flutter/feeddesk_flutter.dart';
 import 'package:feeddesk_flutter/src/core/feedback/my_feedback.dart';
 import 'package:feeddesk_flutter/src/core/feedback_service.dart';
@@ -8,6 +10,8 @@ import 'package:feeddesk_flutter/src/core/retention/survey_flow.dart';
 import 'package:feeddesk_flutter/src/feeddesk_client.dart'
     show FeedDeskPresenter;
 import 'package:feeddesk_flutter/src/core/push/inbox_models.dart';
+import 'package:feeddesk_flutter/src/i18n/feeddesk_strings.dart';
+import 'package:feeddesk_flutter/src/ui/retention/offer_card.dart';
 import 'package:feeddesk_flutter/src/ui/screenshot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +25,37 @@ const offer = RetentionOffer(
   title: 'Size özel %50',
   message: '3 ay boyunca yarı fiyat',
 );
+
+const directOffer = RetentionOffer(
+  impressionId: 'imp-2',
+  offeringId: 'credits',
+  offerId: 'o-2',
+  title: '1 şarkı kredisi',
+  purchaseMode: FeedDeskOfferPurchaseMode.direct,
+  packageId: 'song_credit',
+);
+
+class FakeOfferDelegate extends FeedDeskOfferDelegate {
+  FakeOfferDelegate({this.price});
+
+  Future<String?>? price;
+  Object? priceError;
+  final List<FeedDeskOffer> opened = [];
+  final List<FeedDeskOffer> priced = [];
+
+  @override
+  Future<FeedDeskOfferResult> open(FeedDeskOffer offer) async {
+    opened.add(offer);
+    return FeedDeskOfferResult.purchased;
+  }
+
+  @override
+  Future<String?> priceFor(FeedDeskOffer offer) async {
+    priced.add(offer);
+    if (priceError != null) throw priceError!;
+    return price;
+  }
+}
 
 class FakeRetentionApi implements RetentionApi {
   PendingSurvey? pendingSurvey;
@@ -268,7 +303,84 @@ void main() {
     );
   });
 
+  group('RetentionOffer parsing', () {
+    test('missing or unknown purchase mode falls back to paywall', () {
+      final legacy = RetentionOffer.fromJson({
+        'impressionId': 'imp-1',
+        'offeringId': 'winback',
+      })!;
+      expect(legacy.purchaseMode, FeedDeskOfferPurchaseMode.paywall);
+      expect(legacy.packageId, isNull);
+      expect(legacy.isDirect, isFalse);
+      final unknown = RetentionOffer.fromJson({
+        'impressionId': 'imp-1',
+        'offeringId': 'winback',
+        'purchaseMode': 'sheet',
+        'packageId': '',
+      })!;
+      expect(unknown.purchaseMode, FeedDeskOfferPurchaseMode.paywall);
+      expect(unknown.packageId, isNull);
+    });
+
+    test('direct offers keep the package id', () {
+      final parsed = SurveyAnswerResult.fromJson({
+        'next': 'offer',
+        'offer': {
+          'impressionId': 'imp-2',
+          'offeringId': 'credits',
+          'offerId': 'o-2',
+          'purchaseMode': 'direct',
+          'packageId': 'song_credit',
+        },
+      });
+      final offer = parsed.offer!;
+      expect(offer.isDirect, isTrue);
+      expect(offer.packageId, 'song_credit');
+      expect(offer.target.offeringId, 'credits');
+      expect(offer.target.purchaseMode, FeedDeskOfferPurchaseMode.direct);
+      expect(offer.target.packageId, 'song_credit');
+      expect(offer.target.offerId, 'o-2');
+    });
+  });
+
   group('OfferPresenter', () {
+    test(
+      'delegate receives the offer target and prices direct offers',
+      () async {
+        final api = FakeRetentionApi();
+        final delegate = FakeOfferDelegate(price: Future.value('₺49,99'));
+        final presenter = OfferPresenter(api, delegate: delegate);
+        expect(await presenter.tap(directOffer), FeedDeskOfferResult.purchased);
+        expect(delegate.opened.single.packageId, 'song_credit');
+        expect(delegate.opened.single.isDirect, isTrue);
+        expect(presenter.isPurchased('imp-2'), isTrue);
+        expect(await presenter.price(directOffer), '₺49,99');
+        expect(await presenter.price(offer), isNull);
+        expect(delegate.priced, hasLength(1));
+        delegate.price = Future.value('');
+        expect(await presenter.price(directOffer), isNull);
+        delegate.priceError = StateError('x');
+        expect(await presenter.price(directOffer), isNull);
+      },
+    );
+
+    test('legacy handlers get the offering id and no price', () async {
+      final api = FakeRetentionApi();
+      final offerings = <String>[];
+      final presenter = OfferPresenter(
+        api,
+        handler: (id) async {
+          offerings.add(id);
+          return FeedDeskOfferResult.cancelled;
+        },
+      );
+      expect(await presenter.tap(directOffer), FeedDeskOfferResult.cancelled);
+      expect(offerings, ['credits']);
+      expect(await presenter.price(directOffer), isNull);
+      presenter.handler = null;
+      expect(presenter.hasHandler, isFalse);
+    });
+
     test('shown and dismissed are reported once per impression', () async {
       final api = FakeRetentionApi();
       final presenter = OfferPresenter(api);
@@ -291,6 +403,64 @@ void main() {
       );
       expect(await presenter.tap(offer), FeedDeskOfferResult.unavailable);
       expect(api.events.single.$2, OfferEventType.tapped);
+    });
+
+    test('result listener gets purchased with the tapped offer', () async {
+      final presenter = OfferPresenter(
+        FakeRetentionApi(),
+        delegate: FakeOfferDelegate(),
+      );
+      final results = <(FeedDeskOffer, FeedDeskOfferResult)>[];
+      presenter.resultListener = (offer, result) =>
+          results.add((offer, result));
+      expect(await presenter.tap(directOffer), FeedDeskOfferResult.purchased);
+      expect(results, hasLength(1));
+      expect(results.single.$1.packageId, 'song_credit');
+      expect(results.single.$1.offerId, 'o-2');
+      expect(results.single.$2, FeedDeskOfferResult.purchased);
+    });
+
+    test('result listener gets cancelled', () async {
+      final presenter = OfferPresenter(
+        FakeRetentionApi(),
+        handler: (_) async => FeedDeskOfferResult.cancelled,
+      );
+      final results = <FeedDeskOfferResult>[];
+      presenter.resultListener = (_, result) => results.add(result);
+      expect(await presenter.tap(offer), FeedDeskOfferResult.cancelled);
+      expect(results, [FeedDeskOfferResult.cancelled]);
+    });
+
+    test(
+      'result listener gets unavailable without a delegate or on errors',
+      () async {
+        final presenter = OfferPresenter(FakeRetentionApi());
+        final results = <(String, FeedDeskOfferResult)>[];
+        presenter.resultListener = (offer, result) =>
+            results.add((offer.offeringId, result));
+        expect(await presenter.tap(offer), FeedDeskOfferResult.unavailable);
+        presenter.handler = (_) async => throw StateError('x');
+        expect(
+          await presenter.tap(directOffer),
+          FeedDeskOfferResult.unavailable,
+        );
+        expect(results, [
+          (offer.offeringId, FeedDeskOfferResult.unavailable),
+          ('credits', FeedDeskOfferResult.unavailable),
+        ]);
+      },
+    );
+
+    test('a throwing result listener does not break the purchase', () async {
+      final api = FakeRetentionApi();
+      final presenter = OfferPresenter(api, delegate: FakeOfferDelegate());
+      presenter.resultListener = (_, _) => throw StateError('listener');
+      expect(await presenter.tap(directOffer), FeedDeskOfferResult.purchased);
+      expect(presenter.isPurchased('imp-2'), isTrue);
+      expect(api.events.map((e) => e.$2), [
+        OfferEventType.tapped,
+        OfferEventType.purchased,
+      ]);
     });
   });
 
@@ -380,6 +550,7 @@ void main() {
       expect(route.offer?.impressionId, 'imp-7');
       expect(route.offer?.offeringId, 'winback');
       expect(route.offer?.title, 'Size özel %50');
+      expect(route.offer?.isDirect, isFalse);
       expect(route.isPlain, isFalse);
       expect(engagement.seen.single, ['inapp-7']);
     });
@@ -527,5 +698,72 @@ void main() {
       retention.events.where((e) => e.$2 == OfferEventType.dismissed),
       hasLength(1),
     );
+  });
+
+  group('offer card button', () {
+    Future<void> pumpCard(
+      WidgetTester tester,
+      RetentionOffer offer,
+      OfferPresenter presenter,
+    ) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FeedDeskOfferCard(
+            offer: offer,
+            presenter: presenter,
+            strings: FeedDeskStrings('tr'),
+          ),
+        ),
+      ),
+    );
+
+    String label(WidgetTester tester) {
+      final button = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('feeddesk.offer.cta')),
+      );
+      return (button.child! as Text).data!;
+    }
+
+    testWidgets('direct offers show buy, then the store price', (tester) async {
+      final price = Completer<String?>();
+      final delegate = FakeOfferDelegate(price: price.future);
+      await pumpCard(
+        tester,
+        directOffer,
+        OfferPresenter(FakeRetentionApi(), delegate: delegate),
+      );
+      expect(label(tester), 'Satın al');
+      price.complete('₺49,99');
+      await tester.pumpAndSettle();
+      expect(label(tester), '₺49,99 · Satın al');
+      expect(delegate.priced.single.packageId, 'song_credit');
+    });
+
+    testWidgets('direct offers without a price keep the buy label', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        directOffer,
+        OfferPresenter(
+          FakeRetentionApi(),
+          handler: (_) async => FeedDeskOfferResult.cancelled,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(label(tester), 'Satın al');
+    });
+
+    testWidgets('paywall offers keep the view offer label', (tester) async {
+      final delegate = FakeOfferDelegate(price: Future.value('₺49,99'));
+      await pumpCard(
+        tester,
+        offer,
+        OfferPresenter(FakeRetentionApi(), delegate: delegate),
+      );
+      await tester.pumpAndSettle();
+      expect(label(tester), 'Teklifi gör');
+      expect(delegate.priced, isEmpty);
+    });
   });
 }

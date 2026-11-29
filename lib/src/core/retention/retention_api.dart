@@ -41,6 +41,38 @@ enum SurveyNext {
 
 enum OfferEventType { shown, tapped, dismissed, purchased }
 
+enum FeedDeskOfferPurchaseMode {
+  paywall('paywall'),
+  direct('direct');
+
+  const FeedDeskOfferPurchaseMode(this.wireName);
+
+  final String wireName;
+
+  static FeedDeskOfferPurchaseMode fromWire(Object? value) {
+    for (final mode in values) {
+      if (mode.wireName == value) return mode;
+    }
+    return FeedDeskOfferPurchaseMode.paywall;
+  }
+}
+
+class FeedDeskOffer {
+  const FeedDeskOffer({
+    required this.offeringId,
+    this.purchaseMode = FeedDeskOfferPurchaseMode.paywall,
+    this.packageId,
+    this.offerId,
+  });
+
+  final String offeringId;
+  final FeedDeskOfferPurchaseMode purchaseMode;
+  final String? packageId;
+  final String? offerId;
+
+  bool get isDirect => purchaseMode == FeedDeskOfferPurchaseMode.direct;
+}
+
 class RetentionOffer {
   const RetentionOffer({
     required this.impressionId,
@@ -48,6 +80,8 @@ class RetentionOffer {
     this.offerId,
     this.title,
     this.message,
+    this.purchaseMode = FeedDeskOfferPurchaseMode.paywall,
+    this.packageId,
   });
 
   final String impressionId;
@@ -55,6 +89,17 @@ class RetentionOffer {
   final String? offerId;
   final String? title;
   final String? message;
+  final FeedDeskOfferPurchaseMode purchaseMode;
+  final String? packageId;
+
+  bool get isDirect => purchaseMode == FeedDeskOfferPurchaseMode.direct;
+
+  FeedDeskOffer get target => FeedDeskOffer(
+    offeringId: offeringId,
+    purchaseMode: purchaseMode,
+    packageId: packageId,
+    offerId: offerId,
+  );
 
   static RetentionOffer? fromJson(Object? value) {
     final json = asMapOrNull(value);
@@ -68,8 +113,13 @@ class RetentionOffer {
       offerId: asString(json['offerId']),
       title: asString(json['title']),
       message: asString(json['message']),
+      purchaseMode: FeedDeskOfferPurchaseMode.fromWire(json['purchaseMode']),
+      packageId: _nonEmpty(asString(json['packageId'])),
     );
   }
+
+  static String? _nonEmpty(String? value) =>
+      value == null || value.isEmpty ? null : value;
 }
 
 class PendingSurvey {

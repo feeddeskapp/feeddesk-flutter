@@ -58,6 +58,7 @@ class FeedDeskOptions {
     this.attachmentPicker,
     this.onOpenLink,
     this.onOfferTapped,
+    this.offerDelegate,
   });
 
   static const defaultApiUrl = 'https://api.feeddesk.app';
@@ -74,6 +75,7 @@ class FeedDeskOptions {
   final FeedDeskAttachmentPicker? attachmentPicker;
   final FeedDeskLinkHandler? onOpenLink;
   final FeedDeskOfferHandler? onOfferTapped;
+  final FeedDeskOfferDelegate? offerDelegate;
 }
 
 class FeedDeskClient extends ChangeNotifier {
@@ -145,7 +147,11 @@ class FeedDeskClient extends ChangeNotifier {
     inbox = InboxController(engagement, clock: clock);
     myFeedback = myFeedbackApi ?? RestMyFeedbackApi(api: api, session: session);
     retention = retentionApi ?? RestRetentionApi(api: api, session: session);
-    offers = OfferPresenter(retention, handler: options.onOfferTapped);
+    offers = OfferPresenter(
+      retention,
+      handler: options.onOfferTapped,
+      delegate: options.offerDelegate,
+    );
     inbox.items.addListener(_syncUnread);
     chat.unread.addListener(_syncUnread);
     chat.addListener(_syncUnread);
@@ -370,6 +376,12 @@ class FeedDeskClient extends ChangeNotifier {
 
   void setOfferHandler(FeedDeskOfferHandler? handler) =>
       offers.handler = handler;
+
+  void setOfferDelegate(FeedDeskOfferDelegate? delegate) =>
+      offers.delegate = delegate;
+
+  void setOfferResultListener(FeedDeskOfferResultListener? listener) =>
+      offers.resultListener = listener;
 
   void setRevenueCatAppUserId(String? appUserId) {
     if (appUserId == null || appUserId.isEmpty) return;

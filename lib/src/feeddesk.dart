@@ -43,6 +43,7 @@ class FeedDesk {
     FeedDeskAttachmentPicker? attachmentPicker,
     FeedDeskLinkHandler? onOpenLink,
     FeedDeskOfferHandler? onOfferTapped,
+    FeedDeskOfferDelegate? offerDelegate,
     @visibleForTesting http.Client? httpClient,
     @visibleForTesting KeyValueStore? store,
     @visibleForTesting DeviceContextProvider? deviceContext,
@@ -62,6 +63,7 @@ class FeedDesk {
         attachmentPicker: attachmentPicker,
         onOpenLink: onOpenLink,
         onOfferTapped: onOfferTapped,
+        offerDelegate: offerDelegate,
       ),
       httpClient: httpClient,
       store: store,
@@ -135,6 +137,12 @@ class FeedDesk {
 
   static void setOfferHandler(FeedDeskOfferHandler? handler) =>
       _client?.setOfferHandler(handler);
+
+  static void setOfferDelegate(FeedDeskOfferDelegate? delegate) =>
+      _client?.setOfferDelegate(delegate);
+
+  static void setOfferResultListener(FeedDeskOfferResultListener? listener) =>
+      _client?.setOfferResultListener(listener);
 
   static void setRevenueCatAppUserId(String? appUserId) =>
       _client?.setRevenueCatAppUserId(appUserId);

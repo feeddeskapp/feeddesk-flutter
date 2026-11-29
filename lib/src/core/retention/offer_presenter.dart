@@ -7,16 +7,54 @@ enum FeedDeskOfferResult { purchased, cancelled, unavailable }
 typedef FeedDeskOfferHandler =
     Future<FeedDeskOfferResult> Function(String offeringId);
 
+typedef FeedDeskOfferResultListener =
+    void Function(FeedDeskOffer offer, FeedDeskOfferResult result);
+
+abstract class FeedDeskOfferDelegate {
+  const FeedDeskOfferDelegate();
+
+  const factory FeedDeskOfferDelegate.fromHandler(
+    FeedDeskOfferHandler handler,
+  ) = _HandlerOfferDelegate;
+
+  Future<FeedDeskOfferResult> open(FeedDeskOffer offer);
+
+  Future<String?> priceFor(FeedDeskOffer offer) async => null;
+}
+
+class _HandlerOfferDelegate extends FeedDeskOfferDelegate {
+  const _HandlerOfferDelegate(this.handler);
+
+  final FeedDeskOfferHandler handler;
+
+  @override
+  Future<FeedDeskOfferResult> open(FeedDeskOffer offer) =>
+      handler(offer.offeringId);
+}
+
 class OfferPresenter {
-  OfferPresenter(this.api, {this.handler});
+  OfferPresenter(
+    this.api, {
+    FeedDeskOfferHandler? handler,
+    FeedDeskOfferDelegate? delegate,
+  }) : delegate =
+           delegate ??
+           (handler == null
+               ? null
+               : FeedDeskOfferDelegate.fromHandler(handler));
 
   final RetentionApi api;
-  FeedDeskOfferHandler? handler;
+  FeedDeskOfferDelegate? delegate;
+  FeedDeskOfferResultListener? resultListener;
   final Set<String> _shown = {};
   final Set<String> _dismissed = {};
   final Set<String> _purchased = {};
 
-  bool get hasHandler => handler != null;
+  set handler(FeedDeskOfferHandler? handler) => delegate = handler == null
+      ? null
+      : FeedDeskOfferDelegate.fromHandler(handler);
+
+  bool get hasHandler => delegate != null;
 
   bool isDismissed(String impressionId) => _dismissed.contains(impressionId);
 
@@ -27,13 +65,31 @@ class OfferPresenter {
     await _event(offer, OfferEventType.shown);
   }
 
+  Future<String?> price(RetentionOffer offer) async {
+    final delegate = this.delegate;
+    if (!offer.isDirect || delegate == null) return null;
+    try {
+      final price = await delegate.priceFor(offer.target);
+      return price == null || price.isEmpty ? null : price;
+    } catch (error) {
+      debugPrint('FeedDesk: offer price failed: $error');
+      return null;
+    }
+  }
+
   Future<FeedDeskOfferResult> tap(RetentionOffer offer) async {
-    final handler = this.handler;
+    final result = await _open(offer);
+    _notifyResult(offer.target, result);
+    return result;
+  }
+
+  Future<FeedDeskOfferResult> _open(RetentionOffer offer) async {
+    final delegate = this.delegate;
     await _event(offer, OfferEventType.tapped);
-    if (handler == null) return FeedDeskOfferResult.unavailable;
+    if (delegate == null) return FeedDeskOfferResult.unavailable;
     FeedDeskOfferResult result;
     try {
-      result = await handler(offer.offeringId);
+      result = await delegate.open(offer.target);
     } catch (error) {
       debugPrint('FeedDesk: offer handler failed: $error');
       return FeedDeskOfferResult.unavailable;
@@ -43,6 +99,16 @@ class OfferPresenter {
       await _event(offer, OfferEventType.purchased);
     }
     return result;
+  }
+
+  void _notifyResult(FeedDeskOffer offer, FeedDeskOfferResult result) {
+    final listener = resultListener;
+    if (listener == null) return;
+    try {
+      listener(offer, result);
+    } catch (error) {
+      debugPrint('FeedDesk: offer result listener failed: $error');
+    }
   }
 
   Future<void> dismiss(RetentionOffer offer) async {

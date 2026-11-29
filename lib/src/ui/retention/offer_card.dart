@@ -32,6 +32,7 @@ class FeedDeskOfferCard extends StatefulWidget {
 class _FeedDeskOfferCardState extends State<FeedDeskOfferCard> {
   bool _busy = false;
   bool _unavailable = false;
+  String? _price;
 
   @override
   void initState() {
@@ -40,6 +41,32 @@ class _FeedDeskOfferCardState extends State<FeedDeskOfferCard> {
         !widget.presenter.isDismissed(widget.offer.impressionId)) {
       widget.presenter.shown(widget.offer);
     }
+    _loadPrice();
+  }
+
+  @override
+  void didUpdateWidget(FeedDeskOfferCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.offer.impressionId != widget.offer.impressionId) {
+      _price = null;
+      _loadPrice();
+    }
+  }
+
+  Future<void> _loadPrice() async {
+    final offer = widget.offer;
+    if (!offer.isDirect) return;
+    final price = await widget.presenter.price(offer);
+    if (!mounted || price == null) return;
+    if (widget.offer.impressionId != offer.impressionId) return;
+    setState(() => _price = price);
+  }
+
+  String _ctaLabel(FeedDeskStrings s) {
+    if (!widget.offer.isDirect) return s.t('offer.cta');
+    final price = _price;
+    if (price == null) return s.t('offer.buy');
+    return s.t('offer.buyPrice', {'price': price});
   }
 
   Future<void> _accept() async {
@@ -147,7 +174,7 @@ class _FeedDeskOfferCardState extends State<FeedDeskOfferCard> {
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(s.t('offer.cta')),
+                    : Text(_ctaLabel(s)),
               ),
               TextButton(
                 key: const ValueKey('feeddesk.offer.dismiss'),

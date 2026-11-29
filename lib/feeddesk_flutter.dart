@@ -22,7 +22,13 @@ export 'src/core/push/engagement_api.dart'
     show FeedDeskPushPlatform, FeedDeskPushProvider;
 export 'src/core/push/feeddesk_link.dart' show FeedDeskLink, FeedDeskLinkType;
 export 'src/core/retention/offer_presenter.dart'
-    show FeedDeskOfferResult, FeedDeskOfferHandler;
+    show
+        FeedDeskOfferResult,
+        FeedDeskOfferHandler,
+        FeedDeskOfferDelegate,
+        FeedDeskOfferResultListener;
+export 'src/core/retention/retention_api.dart'
+    show FeedDeskOffer, FeedDeskOfferPurchaseMode;
 export 'src/feeddesk.dart';
 export 'src/feeddesk_client.dart'
     show
