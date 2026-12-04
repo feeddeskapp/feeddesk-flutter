@@ -40,7 +40,15 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
-          flutter pub publish --force
+      - name: Publish
+        working-directory: ${{ env.PKG_DIR }}
+        run: |
+          PKG_NAME="$(awk '/^name:/{print $2; exit}' pubspec.yaml)"
+          if curl -fsS "https://pub.dev/api/packages/$PKG_NAME" | grep -q "\"version\":\"$PKG_VERSION\""; then
+            echo "$PKG_NAME $PKG_VERSION is already on pub.dev"
+          else
+            flutter pub publish --force
+          fi
       - name: GitHub release
         working-directory: ${{ env.PKG_DIR }}
         run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$(awk '/^## /{if(f)exit; f=1; next} f' CHANGELOG.md)"
