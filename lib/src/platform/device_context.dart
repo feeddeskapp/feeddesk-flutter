@@ -123,3 +123,9 @@ String ianaLikeTimezone(DateTime now) {
   final m = (abs.inMinutes % 60).toString().padLeft(2, '0');
   return 'UTC$sign$h:$m';
 }
+
+String? deviceCountryCode() {
+  final code = PlatformDispatcher.instance.locale.countryCode?.toUpperCase();
+  if (code == null || !RegExp(r'^[A-Z]{2}$').hasMatch(code)) return null;
+  return code;
+}

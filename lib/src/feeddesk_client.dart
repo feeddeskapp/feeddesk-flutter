@@ -277,6 +277,7 @@ class FeedDeskClient extends ChangeNotifier {
       locale: effectiveLocale,
       timezone: ianaLikeTimezone(_clock()),
       platform: platformWireName(),
+      country: deviceCountryCode(),
       appVersion: snapshot.appVersion,
     );
   }

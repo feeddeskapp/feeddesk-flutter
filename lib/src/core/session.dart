@@ -13,12 +13,14 @@ class IdentityEnvironment {
     required this.locale,
     required this.timezone,
     required this.platform,
+    this.country,
     this.appVersion,
   });
 
   final String locale;
   final String timezone;
   final String platform;
+  final String? country;
   final String? appVersion;
 }
 
@@ -193,6 +195,7 @@ class SessionManager {
       'locale': env.locale,
       'timezone': env.timezone,
       'platform': env.platform,
+      if (env.country != null) 'country': env.country,
       if (env.appVersion != null) 'appVersion': env.appVersion,
     };
   }
