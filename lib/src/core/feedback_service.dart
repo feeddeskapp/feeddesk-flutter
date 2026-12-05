@@ -30,7 +30,7 @@ class SdkInfo {
   const SdkInfo._();
 
   static const name = 'feeddesk-flutter';
-  static const version = '0.3.1';
+  static const version = '0.4.0';
 }
 
 class FeedbackService {

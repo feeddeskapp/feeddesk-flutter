@@ -182,8 +182,27 @@ class FeedDeskAttachment {
       fileName = 'screenshot.png',
       kind = 'screenshot';
 
+  const FeedDeskAttachment.pdf(this.bytes, {this.fileName = 'document.pdf'})
+    : mimeType = 'application/pdf',
+      kind = 'file';
+
+  static const maxBytes = 10 * 1024 * 1024;
+  static const acceptedMimeTypes = {
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'application/pdf',
+  };
+
   final Uint8List bytes;
   final String mimeType;
   final String fileName;
   final String kind;
+
+  bool get isImage => mimeType.startsWith('image/');
+
+  bool get isAccepted =>
+      acceptedMimeTypes.contains(mimeType) &&
+      bytes.isNotEmpty &&
+      bytes.lengthInBytes <= maxBytes;
 }

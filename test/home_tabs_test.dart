@@ -100,11 +100,20 @@ http.Response respond(RecordedRequest request) {
 Future<
   ({FeedDeskClient client, FakeBackend backend, FakeRealtimeConnection socket})
 >
-pumpTabs(WidgetTester tester, {String language = 'tr'}) async {
+pumpTabs(
+  WidgetTester tester, {
+  String language = 'tr',
+  FeedDeskMediaPicker? mediaPicker,
+}) async {
   final backend = FakeBackend((request, _) => respond(request));
   final socket = FakeRealtimeConnection();
   final client = FeedDeskClient(
-    FeedDeskOptions(key: 'pk_test', captureErrors: false, language: language),
+    FeedDeskOptions(
+      key: 'pk_test',
+      captureErrors: false,
+      language: language,
+      mediaPicker: mediaPicker,
+    ),
     httpClient: backend.client,
     store: MemoryStore(),
     deviceContext: FakeDeviceContext(),

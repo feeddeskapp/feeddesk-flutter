@@ -36,6 +36,15 @@ import 'platform/shake_detector.dart';
 typedef FeedDeskAttachmentPicker =
     Future<FeedDeskAttachment?> Function(BuildContext context);
 
+abstract interface class FeedDeskMediaPicker {
+  Future<List<FeedDeskAttachment>> pickImages(
+    BuildContext context, {
+    required int limit,
+  });
+
+  Future<FeedDeskAttachment?> pickPdf(BuildContext context);
+}
+
 typedef FeedDeskLinkHandler = void Function(Uri uri);
 
 abstract interface class FeedDeskPresenter {
@@ -56,6 +65,7 @@ class FeedDeskOptions {
     this.piiMasking,
     this.captureErrors = true,
     this.attachmentPicker,
+    this.mediaPicker,
     this.onOpenLink,
     this.onOfferTapped,
     this.offerDelegate,
@@ -73,6 +83,7 @@ class FeedDeskOptions {
   final bool? piiMasking;
   final bool captureErrors;
   final FeedDeskAttachmentPicker? attachmentPicker;
+  final FeedDeskMediaPicker? mediaPicker;
   final FeedDeskLinkHandler? onOpenLink;
   final FeedDeskOfferHandler? onOfferTapped;
   final FeedDeskOfferDelegate? offerDelegate;
@@ -229,6 +240,8 @@ class FeedDeskClient extends ChangeNotifier {
       );
 
   FeedDeskAttachmentPicker? get attachmentPicker => options.attachmentPicker;
+
+  FeedDeskMediaPicker? get mediaPicker => options.mediaPicker;
 
   RemoteConfig? get remoteConfig => session.config.value;
 

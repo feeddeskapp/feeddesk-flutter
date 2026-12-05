@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:ui' as ui;
 
+import 'package:feeddesk_attachments/feeddesk_attachments.dart';
 import 'package:feeddesk_flutter/feeddesk_flutter.dart';
 import 'package:feeddesk_revenuecat/feeddesk_revenuecat.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +17,7 @@ Future<void> main() async {
   await FeedDesk.init(
     key: _key,
     apiUrl: _api,
-    attachmentPicker: (_) => _sampleImage(),
+    mediaPicker: FeedDeskAttachments(),
     onOpenLink: (uri) => debugPrint('FeedDesk link: $uri'),
     onOfferTapped: _demoOfferHandler,
   );
@@ -252,29 +252,6 @@ class HomeScreen extends StatelessWidget {
 Future<FeedDeskOfferResult> _demoOfferHandler(String offeringId) async {
   debugPrint('FeedDesk offer tapped: $offeringId');
   return FeedDeskOfferResult.cancelled;
-}
-
-Future<FeedDeskAttachment?> _sampleImage() async {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder);
-  const size = Size(480, 320);
-  canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF14213D));
-  canvas.drawCircle(
-    const Offset(240, 160),
-    90,
-    Paint()..color = const Color(0xFFFF6B4A),
-  );
-  final image = await recorder.endRecording().toImage(
-    size.width.toInt(),
-    size.height.toInt(),
-  );
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  if (data == null) return null;
-  return FeedDeskAttachment(
-    bytes: data.buffer.asUint8List(),
-    fileName: 'ornek.png',
-  );
 }
 
 class SettingsScreen extends StatelessWidget {

@@ -35,6 +35,7 @@ export 'src/feeddesk_client.dart'
         FeedDeskClient,
         FeedDeskOptions,
         FeedDeskAttachmentPicker,
+        FeedDeskMediaPicker,
         FeedDeskLinkHandler;
 export 'src/platform/device_context.dart'
     show DeviceContextProvider, DeviceSnapshot;

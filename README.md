@@ -51,7 +51,7 @@ await FeedDesk.init(
   piiMasking: true,
   captureErrors: true,
   customContext: () => {'plan': 'pro'},
-  attachmentPicker: (context) async => myPickImage(),
+  mediaPicker: FeedDeskAttachments(),
   onOpenLink: (uri) => launchUrl(uri),
 );
 ```
@@ -66,7 +66,8 @@ await FeedDesk.init(
 | `piiMasking` | server setting, otherwise on | Pass `false` to turn masking off |
 | `captureErrors` | `true` | Chains `FlutterError.onError` and `PlatformDispatcher.onError` (existing handlers are preserved) |
 | `customContext` | none | Added to the `context.custom` field on every submission |
-| `attachmentPicker` | none | Image picker for "Attach file" in chat. Returns `FeedDeskAttachment(bytes:, mimeType:, fileName:)`. The SDK does not depend on `image_picker`; if not provided, only the screenshot captured when the panel opens can be attached |
+| `mediaPicker` | none | Adds "Choose photo" and "Choose PDF file" to the chat attach (+) sheet. Use `FeedDeskAttachments()` from the `feeddesk_attachments` add-on, or implement `FeedDeskMediaPicker` yourself. Without it (and without `attachmentPicker`) only the screenshot captured when the panel opens can be attached |
+| `attachmentPicker` | none | Extra custom source in the attach sheet. Returns `FeedDeskAttachment(bytes:, mimeType:, fileName:)` or `FeedDeskAttachment.pdf(bytes)`. Accepted: PNG, JPEG, WebP, PDF, up to 10 MB each, 5 per message |
 | `onOpenLink` | none | Called when a link in the changelog Markdown is tapped (only `http`, `https`, `mailto`) |
 
 ## API
@@ -197,6 +198,16 @@ The listener is a convenience for updating the UI right away. The reliable sourc
 ## Chat
 
 While the chat tab is open, the SDK connects to the `/sdk` socket.io namespace (`auth: {key, token}`); when the tab closes, the connection closes and replies arrive via push/in-app. If the token has expired (`connect_error: SDK_SESSION_EXPIRED`), the SDK calls `identify` again and reconnects. Two-way "typing" indicators, read receipts, older messages on scroll up, and notices for closed/converted-to-feedback chats are supported. The same message arriving over REST and the socket is shown once.
+
+## Chat attachments
+
+The chat's + button opens one sheet: the screenshot taken when the panel opened, "Choose photo" and "Choose PDF file". The photo and PDF options come from the optional `packages/feeddesk_attachments` add-on (it depends on `image_picker` and `file_selector`, so the core SDK stays free of photo library code):
+
+```dart
+await FeedDesk.init(key: 'pk_...', mediaPicker: FeedDeskAttachments());
+```
+
+On iOS, add `NSPhotoLibraryUsageDescription` and `NSCameraUsageDescription` to `Info.plist` (see the add-on README). PNG, JPEG, WebP and PDF are accepted, up to 10 MB each and 5 per message.
 
 ## Privacy
 

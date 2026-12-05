@@ -82,18 +82,109 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     }
   }
 
-  Future<void> _pick(Future<FeedDeskAttachment?> Function() source) async {
-    final attachment = await source();
-    if (attachment == null || !mounted) return;
-    if (attachment.bytes.lengthInBytes > ScreenshotCapturer.maxBytes) {
-      setState(() => _attachmentError = true);
+  static const _maxAttachments = 5;
+
+  int get _remainingSlots => _maxAttachments - _attachments.length;
+
+  Future<void> _pick(Future<List<FeedDeskAttachment>> Function() source) async {
+    final List<FeedDeskAttachment> picked;
+    try {
+      picked = await source();
+    } catch (_) {
+      if (mounted) setState(() => _attachmentError = true);
       return;
     }
+    if (picked.isEmpty || !mounted) return;
+    final accepted = picked.where((a) => a.isAccepted).take(_remainingSlots);
     setState(() {
-      _attachments.add(attachment);
-      _attachmentError = false;
+      _attachments.addAll(accepted);
+      _attachmentError = accepted.length != picked.length;
     });
   }
+
+  Future<void> _showAttachmentOptions(
+    BuildContext context,
+    FeedDeskStrings s,
+    ScreenshotState shot,
+  ) async {
+    final sheet = FeedDeskSheetContext.of(context);
+    final media = sheet.client.mediaPicker;
+    final custom = sheet.client.attachmentPicker;
+    final choice = await showModalBottomSheet<_AttachmentChoice>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (shot.status == ScreenshotStatus.ready)
+              _option(
+                _AttachmentChoice.screenshot,
+                Icons.screenshot_outlined,
+                s.t('screenshot.add'),
+              ),
+            if (media != null) ...[
+              _option(
+                _AttachmentChoice.photo,
+                Icons.photo_library_outlined,
+                s.t('chat.attachPhoto'),
+              ),
+              _option(
+                _AttachmentChoice.pdf,
+                Icons.picture_as_pdf_outlined,
+                s.t('chat.attachPdf'),
+              ),
+            ],
+            if (custom != null)
+              _option(
+                _AttachmentChoice.custom,
+                Icons.attach_file,
+                s.t('chat.attach'),
+              ),
+            _option(
+              _AttachmentChoice.cancel,
+              Icons.close,
+              s.t('action.cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case _AttachmentChoice.screenshot:
+        final png = shot.png;
+        if (png != null) {
+          _pick(() async => [FeedDeskAttachment.screenshot(png)]);
+        }
+      case _AttachmentChoice.photo:
+        _pick(() => media!.pickImages(context, limit: _remainingSlots));
+      case _AttachmentChoice.pdf:
+        _pick(() async {
+          final pdf = await media!.pickPdf(context);
+          return pdf == null ? const [] : [pdf];
+        });
+      case _AttachmentChoice.custom:
+        _pick(() async {
+          final picked = await custom!(context);
+          return picked == null ? const [] : [picked];
+        });
+      case _AttachmentChoice.cancel:
+      case null:
+        break;
+    }
+  }
+
+  Widget _option(_AttachmentChoice value, IconData icon, String label) =>
+      Builder(
+        builder: (context) => ListTile(
+          key: ValueKey('feeddesk.chat.attach.${value.name}'),
+          leading: Icon(icon),
+          title: Text(label),
+          onTap: () => Navigator.of(context).pop(value),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +311,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final picker = sheet.client.attachmentPicker;
+    final media = sheet.client.mediaPicker;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       decoration: BoxDecoration(
@@ -249,12 +341,14 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                   children: [
                     ClipRRect(
                       borderRadius: FeedDeskShape.of(context).circular(8),
-                      child: Image.memory(
-                        _attachments[index].bytes,
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.cover,
-                      ),
+                      child: _attachments[index].isImage
+                          ? Image.memory(
+                              _attachments[index].bytes,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            )
+                          : _PdfThumbnail(name: _attachments[index].fileName),
                     ),
                     PositionedDirectional(
                       top: 0,
@@ -283,40 +377,16 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                 valueListenable: sheet.screenshot,
                 builder: (context, shot, _) {
                   final hasShot = shot.status == ScreenshotStatus.ready;
-                  if (!hasShot && picker == null) {
+                  if (!hasShot && picker == null && media == null) {
                     return const SizedBox(width: 8);
                   }
-                  return PopupMenuButton<String>(
+                  return IconButton(
                     key: const ValueKey('feeddesk.chat.attach'),
                     tooltip: s.t('chat.attach'),
-                    icon: const Icon(Icons.attach_file),
-                    onSelected: (value) {
-                      if (value == 'screenshot') {
-                        _pick(
-                          () async => FeedDeskAttachment.screenshot(shot.png!),
-                        );
-                      } else if (picker != null) {
-                        _pick(() => picker(context));
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      if (hasShot)
-                        PopupMenuItem(
-                          value: 'screenshot',
-                          child: ListTile(
-                            leading: const Icon(Icons.screenshot_outlined),
-                            title: Text(s.t('screenshot.add')),
-                          ),
-                        ),
-                      if (picker != null)
-                        PopupMenuItem(
-                          value: 'picker',
-                          child: ListTile(
-                            leading: const Icon(Icons.image_outlined),
-                            title: Text(s.t('chat.attach')),
-                          ),
-                        ),
-                    ],
+                    icon: Icon(Icons.add_circle_outline, color: scheme.primary),
+                    onPressed: _remainingSlots > 0
+                        ? () => _showAttachmentOptions(context, s, shot)
+                        : null,
                   );
                 },
               ),
@@ -494,10 +564,13 @@ class ChatBubble extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final attachment in message.localAttachments)
-                        _image(
-                          context,
-                          Image.memory(attachment.bytes, fit: BoxFit.cover),
-                        ),
+                        if (attachment.isImage)
+                          _image(
+                            context,
+                            Image.memory(attachment.bytes, fit: BoxFit.cover),
+                          )
+                        else
+                          _fileRow(attachment.fileName, foreground),
                       for (final attachment in message.attachments)
                         if (attachment.isImage && attachment.url != null)
                           _image(
@@ -512,22 +585,9 @@ class ChatBubble extends StatelessWidget {
                             ),
                           )
                         else
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.insert_drive_file_outlined,
-                                color: foreground,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  attachment.fileName ?? attachment.id,
-                                  style: TextStyle(color: foreground),
-                                ),
-                              ),
-                            ],
+                          _fileRow(
+                            attachment.fileName ?? attachment.id,
+                            foreground,
                           ),
                       if ((message.body ?? '').isNotEmpty)
                         SelectableText(
@@ -592,6 +652,20 @@ class ChatBubble extends StatelessWidget {
     ),
   );
 
+  Widget _fileRow(String name, Color color) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.insert_drive_file_outlined, color: color, size: 18),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(name, style: TextStyle(color: color)),
+        ),
+      ],
+    ),
+  );
+
   Widget _image(BuildContext context, Widget image) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: ClipRRect(
@@ -602,4 +676,35 @@ class ChatBubble extends StatelessWidget {
       ),
     ),
   );
+}
+
+enum _AttachmentChoice { screenshot, photo, pdf, custom, cancel }
+
+class _PdfThumbnail extends StatelessWidget {
+  const _PdfThumbnail({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 64,
+      height: 64,
+      color: scheme.surfaceContainerHigh,
+      padding: const EdgeInsets.all(4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.picture_as_pdf_outlined, color: scheme.primary),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
+    );
+  }
 }

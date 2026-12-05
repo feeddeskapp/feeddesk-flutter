@@ -1,5 +1,6 @@
-## Unreleased
+## 0.4.0
 
+- Chat attach button opens one option sheet (screenshot, Choose photo, Choose PDF file, custom picker), like the Swift SDK. New `mediaPicker:` option (`FeedDeskMediaPicker`) for the built-in photo/PDF options; the `feeddesk_attachments` add-on provides it. Up to 5 attachments per message; PNG/JPEG/WebP/PDF up to 10 MB are checked before upload. `FeedDeskAttachment.pdf()`.
 - Remote widget appearance: `widget.appearance` from the config (light/dark palettes, corner radius, font family) styles the panel, in-app banner and launcher; a `brandColor` or theme set in code still wins. `FeedDeskAppearance` / `FeedDeskPalette` models, `FeedDeskClient.appearance` and `brandColorFor()`.
 - `FeedDesk.show(tab:, exclusive: true)` and `FeedDesk.show(tabs: [...])` open the panel with only the requested tabs (intersected with the server's enabled tabs, in the requested order); a single tab hides the tab bar and the tab keeps its own header.
 - `FeedDeskSupportSection`: ready-made settings list with one row per enabled tab, descriptions and a chat unread badge.

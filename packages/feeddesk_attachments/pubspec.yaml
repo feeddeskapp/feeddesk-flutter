@@ -1,0 +1,27 @@
+name: feeddesk_attachments
+description: "Photo and PDF picker add-on for the FeedDesk Flutter SDK chat: adds Choose photo and Choose PDF file to the attach button."
+version: 0.1.0
+homepage: https://feeddesk.app
+repository: https://github.com/feeddeskapp/feeddesk-flutter/tree/main/packages/feeddesk_attachments
+issue_tracker: https://github.com/feeddeskapp/feeddesk-flutter/issues
+topics:
+  - feedback
+  - chat
+  - image-picker
+  - pdf
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.1"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  feeddesk_flutter: ^0.4.0
+  file_selector: ^1.0.3
+  image_picker: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
