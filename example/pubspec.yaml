@@ -11,11 +11,8 @@ dependencies:
     sdk: flutter
   feeddesk_flutter:
     path: ../
-  feeddesk_revenuecat:
-    path: ../packages/feeddesk_revenuecat
   feeddesk_attachments:
     path: ../packages/feeddesk_attachments
-  purchases_flutter: ^11.0.4
   http: ^1.6.0
 
 dev_dependencies:

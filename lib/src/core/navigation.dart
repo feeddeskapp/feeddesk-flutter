@@ -1,6 +1,5 @@
 import 'models.dart';
 import 'push/feeddesk_link.dart';
-import 'retention/retention_api.dart';
 
 enum FeedDeskTab {
   feedback('feedback'),
@@ -30,13 +29,10 @@ class FeedDeskRoute {
     this.compose = false,
     this.myFeedback = false,
     this.surveyId,
-    this.offer,
     this.restriction,
   });
 
   const FeedDeskRoute.survey(String id) : this(surveyId: id);
-
-  const FeedDeskRoute.offer(RetentionOffer offer) : this(offer: offer);
 
   final FeedDeskTab? tab;
   final FeedbackType? feedbackType;
@@ -44,14 +40,12 @@ class FeedDeskRoute {
   final bool compose;
   final bool myFeedback;
   final String? surveyId;
-  final RetentionOffer? offer;
   final List<FeedDeskTab>? restriction;
 
   bool get isPlain =>
       tab == null &&
       feedbackType == null &&
       surveyId == null &&
-      offer == null &&
       restriction == null;
 
   static FeedDeskRoute? fromLink(FeedDeskLink link) => switch (link.type) {
@@ -71,7 +65,6 @@ class FeedDeskRoute {
     ),
     FeedDeskLinkType.survey =>
       link.id == null ? null : FeedDeskRoute.survey(link.id!),
-    FeedDeskLinkType.offer => null,
   };
 
   FeedDeskTabResolution resolveTabs(List<FeedDeskTab> visible) =>

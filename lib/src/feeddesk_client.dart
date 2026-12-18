@@ -24,7 +24,6 @@ import 'core/push/inbox_controller.dart';
 import 'core/push/inbox_models.dart';
 import 'core/realtime/realtime_client.dart';
 import 'core/realtime/realtime_connection.dart';
-import 'core/retention/offer_presenter.dart';
 import 'core/retention/retention_api.dart';
 import 'core/session.dart';
 import 'core/telemetry.dart';
@@ -67,8 +66,6 @@ class FeedDeskOptions {
     this.attachmentPicker,
     this.mediaPicker,
     this.onOpenLink,
-    this.onOfferTapped,
-    this.offerDelegate,
   });
 
   static const defaultApiUrl = 'https://api.feeddesk.app';
@@ -85,8 +82,6 @@ class FeedDeskOptions {
   final FeedDeskAttachmentPicker? attachmentPicker;
   final FeedDeskMediaPicker? mediaPicker;
   final FeedDeskLinkHandler? onOpenLink;
-  final FeedDeskOfferHandler? onOfferTapped;
-  final FeedDeskOfferDelegate? offerDelegate;
 }
 
 class FeedDeskClient extends ChangeNotifier {
@@ -158,11 +153,6 @@ class FeedDeskClient extends ChangeNotifier {
     inbox = InboxController(engagement, clock: clock);
     myFeedback = myFeedbackApi ?? RestMyFeedbackApi(api: api, session: session);
     retention = retentionApi ?? RestRetentionApi(api: api, session: session);
-    offers = OfferPresenter(
-      retention,
-      handler: options.onOfferTapped,
-      delegate: options.offerDelegate,
-    );
     inbox.items.addListener(_syncUnread);
     chat.unread.addListener(_syncUnread);
     chat.addListener(_syncUnread);
@@ -188,7 +178,6 @@ class FeedDeskClient extends ChangeNotifier {
   late final InboxController inbox;
   late final MyFeedbackApi myFeedback;
   late final RetentionApi retention;
-  late final OfferPresenter offers;
   final Set<String> _surveysPresented = {};
   String? _revenueCatAppUserId;
   bool _preferencesLoaded = false;
@@ -388,15 +377,6 @@ class FeedDeskClient extends ChangeNotifier {
     return true;
   }
 
-  void setOfferHandler(FeedDeskOfferHandler? handler) =>
-      offers.handler = handler;
-
-  void setOfferDelegate(FeedDeskOfferDelegate? delegate) =>
-      offers.delegate = delegate;
-
-  void setOfferResultListener(FeedDeskOfferResultListener? listener) =>
-      offers.resultListener = listener;
-
   void setRevenueCatAppUserId(String? appUserId) {
     if (appUserId == null || appUserId.isEmpty) return;
     if (_revenueCatAppUserId == appUserId &&
@@ -482,40 +462,16 @@ class FeedDeskClient extends ChangeNotifier {
   bool handleNotification(Map<Object?, Object?> data) {
     final link = FeedDeskLink.fromNotification(data);
     if (link == null) return false;
-    return _openLink(
-      link,
-      offer: RetentionOffer.fromJson(FeedDeskLink.notificationPayload(data)),
-    );
+    return _openLink(link);
   }
 
   bool openInboxItem(InboxItem item) {
     final link = item.link;
-    final offer = RetentionOffer.fromJson(item.payload);
     unawaited(inbox.markSeen([item.id]));
-    return link != null && _openLink(link, offer: offer, markSeen: false);
+    return link != null && _openLink(link, markSeen: false);
   }
 
-  RetentionOffer? _inboxOffer(FeedDeskLink link) {
-    for (final item in inbox.items.value) {
-      if (!item.matches(link)) continue;
-      final offer = RetentionOffer.fromJson(item.payload);
-      if (offer != null) return offer;
-    }
-    return null;
-  }
-
-  bool _openLink(
-    FeedDeskLink link, {
-    RetentionOffer? offer,
-    bool markSeen = true,
-  }) {
-    if (link.type == FeedDeskLinkType.offer) {
-      final resolved = offer ?? _inboxOffer(link);
-      if (resolved == null) return false;
-      if (markSeen) unawaited(_markLinkSeen(link));
-      _openOffer(resolved);
-      return true;
-    }
+  bool _openLink(FeedDeskLink link, {bool markSeen = true}) {
     if (markSeen) unawaited(_markLinkSeen(link));
     final route = FeedDeskRoute.fromLink(link);
     if (route == null) return false;
@@ -523,26 +479,6 @@ class FeedDeskClient extends ChangeNotifier {
     if (surveyId != null) _surveysPresented.add(surveyId);
     open(route);
     return true;
-  }
-
-  void _openOffer(RetentionOffer offer) {
-    final config = remoteConfig;
-    if (config == null) {
-      unawaited(_openOfferWhenConfigured(offer));
-      return;
-    }
-    if (config.retentionEnabled) open(FeedDeskRoute.offer(offer));
-  }
-
-  Future<void> _openOfferWhenConfigured(RetentionOffer offer) async {
-    try {
-      await session.token();
-    } catch (_) {
-      return;
-    }
-    if (remoteConfig?.retentionEnabled ?? false) {
-      open(FeedDeskRoute.offer(offer));
-    }
   }
 
   Future<void> _markLinkSeen(FeedDeskLink link) async {

@@ -5,8 +5,7 @@ enum FeedDeskLinkType {
   roadmap('roadmap'),
   feedback('feedback'),
   changelog('changelog'),
-  survey('survey'),
-  offer('offer');
+  survey('survey');
 
   const FeedDeskLinkType(this.wireName);
 

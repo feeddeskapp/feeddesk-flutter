@@ -22,7 +22,6 @@ enum SurveyReason {
 }
 
 enum SurveyNext {
-  offer('offer'),
   bugReport('bug_report'),
   featureRequest('feature_request'),
   thanks('thanks');
@@ -37,89 +36,6 @@ enum SurveyNext {
     }
     return SurveyNext.thanks;
   }
-}
-
-enum OfferEventType { shown, tapped, dismissed, purchased }
-
-enum FeedDeskOfferPurchaseMode {
-  paywall('paywall'),
-  direct('direct');
-
-  const FeedDeskOfferPurchaseMode(this.wireName);
-
-  final String wireName;
-
-  static FeedDeskOfferPurchaseMode fromWire(Object? value) {
-    for (final mode in values) {
-      if (mode.wireName == value) return mode;
-    }
-    return FeedDeskOfferPurchaseMode.paywall;
-  }
-}
-
-class FeedDeskOffer {
-  const FeedDeskOffer({
-    required this.offeringId,
-    this.purchaseMode = FeedDeskOfferPurchaseMode.paywall,
-    this.packageId,
-    this.offerId,
-  });
-
-  final String offeringId;
-  final FeedDeskOfferPurchaseMode purchaseMode;
-  final String? packageId;
-  final String? offerId;
-
-  bool get isDirect => purchaseMode == FeedDeskOfferPurchaseMode.direct;
-}
-
-class RetentionOffer {
-  const RetentionOffer({
-    required this.impressionId,
-    required this.offeringId,
-    this.offerId,
-    this.title,
-    this.message,
-    this.purchaseMode = FeedDeskOfferPurchaseMode.paywall,
-    this.packageId,
-  });
-
-  final String impressionId;
-  final String offeringId;
-  final String? offerId;
-  final String? title;
-  final String? message;
-  final FeedDeskOfferPurchaseMode purchaseMode;
-  final String? packageId;
-
-  bool get isDirect => purchaseMode == FeedDeskOfferPurchaseMode.direct;
-
-  FeedDeskOffer get target => FeedDeskOffer(
-    offeringId: offeringId,
-    purchaseMode: purchaseMode,
-    packageId: packageId,
-    offerId: offerId,
-  );
-
-  static RetentionOffer? fromJson(Object? value) {
-    final json = asMapOrNull(value);
-    if (json == null) return null;
-    final impressionId = asString(json['impressionId']);
-    final offeringId = asString(json['offeringId']);
-    if (impressionId == null || offeringId == null) return null;
-    return RetentionOffer(
-      impressionId: impressionId,
-      offeringId: offeringId,
-      offerId: asString(json['offerId']),
-      title: asString(json['title']),
-      message: asString(json['message']),
-      purchaseMode: FeedDeskOfferPurchaseMode.fromWire(json['purchaseMode']),
-      packageId: _nonEmpty(asString(json['packageId'])),
-    );
-  }
-
-  static String? _nonEmpty(String? value) =>
-      value == null || value.isEmpty ? null : value;
 }
 
 class PendingSurvey {
@@ -149,23 +65,16 @@ class PendingSurvey {
 }
 
 class SurveyAnswerResult {
-  const SurveyAnswerResult({required this.next, this.offer, this.feedbackId});
+  const SurveyAnswerResult({required this.next, this.feedbackId});
 
   final SurveyNext next;
-  final RetentionOffer? offer;
   final String? feedbackId;
 
-  factory SurveyAnswerResult.fromJson(Map<String, Object?> json) {
-    final offer = RetentionOffer.fromJson(json['offer']);
-    final next = SurveyNext.fromWire(json['next']);
-    return SurveyAnswerResult(
-      next: next == SurveyNext.offer && offer == null
-          ? SurveyNext.thanks
-          : next,
-      offer: offer,
-      feedbackId: asString(json['feedbackId']),
-    );
-  }
+  factory SurveyAnswerResult.fromJson(Map<String, Object?> json) =>
+      SurveyAnswerResult(
+        next: SurveyNext.fromWire(json['next']),
+        feedbackId: asString(json['feedbackId']),
+      );
 }
 
 abstract interface class RetentionApi {
@@ -178,8 +87,6 @@ abstract interface class RetentionApi {
     SurveyReason reason, {
     String? text,
   });
-
-  Future<void> offerEvent(String impressionId, OfferEventType type);
 }
 
 class RestRetentionApi implements RetentionApi {
@@ -225,15 +132,6 @@ class RestRetentionApi implements RetentionApi {
           if (trimmed != null && trimmed.isNotEmpty) 'text': trimmed,
         },
       ),
-    );
-  }
-
-  @override
-  Future<void> offerEvent(String impressionId, OfferEventType type) async {
-    await _call(
-      'POST',
-      '/offers/${_id(impressionId)}/event',
-      body: {'type': type.name},
     );
   }
 }

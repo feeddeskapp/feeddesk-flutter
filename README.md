@@ -86,10 +86,7 @@ await FeedDesk.init(
 | `FeedDesk.handleNotification(Map data)` | Call when a notification is tapped. Reads the `feeddesk` field (a map on APNs, a JSON string on FCM), opens the related screen and marks the in-app message as seen. Returns `false` if it is not a FeedDesk notification |
 | `FeedDesk.handleDeepLink(Uri)` | Opens a `feeddesk://<chat|roadmap|feedback|changelog>/<id>` link |
 | `FeedDesk.refreshInbox()` | Refreshes the in-app inbox immediately |
-| `FeedDesk.setOfferHandler(handler)` | Called when a recovery offer is tapped (can also be passed via `init(onOfferTapped:)`). Returns `FeedDeskOfferResult.purchased|cancelled|unavailable`; `purchased` is reported to FeedDesk |
-| `FeedDesk.setOfferDelegate(delegate)` | Richer alternative (also `init(offerDelegate:)`): a `FeedDeskOfferDelegate` gets a `FeedDeskOffer` (`offeringId`, `purchaseMode` paywall/direct, `packageId`) in `open`, and can return the store's localized price in `priceFor` for direct offers |
-| `FeedDesk.setOfferResultListener(listener)` | Called once per offer tap with the `FeedDeskOffer` and its final `FeedDeskOfferResult` (`purchased`, `cancelled`, `unavailable`), for paywall and direct offers from chat, the survey or a standalone offer. Errors thrown by the listener are logged and ignored |
-| `FeedDesk.setRevenueCatAppUserId(id)` | Adds the RevenueCat `appUserID` to the identity (the plugin does this automatically) |
+| `FeedDesk.setRevenueCatAppUserId(id)` | Adds the RevenueCat `appUserID` to the identity so FeedDesk can match RevenueCat cancellation events to this user for the cancellation survey |
 | `FeedDesk.checkPendingSurvey()` | Shows a pending cancellation survey immediately, if there is one |
 | `FeedDeskMarketingOptInTile()` | Ready-made "Offer and campaign notifications" switch (Apple 4.5.4) |
 | `FeedDeskSupportSection({tabs, title, showTitle, showDescriptions})` | Ready-made "Support" list for your settings screen: one row per enabled tab (icon, name, short description, unread badge on chat). A row opens the panel with only that tab. `tabs` picks and orders the rows (disabled ones are dropped) |
@@ -169,31 +166,9 @@ If push is off, as a fallback `GET /sdk/v1/inbox` is called about 1.5 s after `F
 
 On the main screen of the Feedback tab, the "My feedback" row shows the user's own submissions, their statuses and the team's public replies (`GET /sdk/v1/feedback`). `feeddesk://feedback/<id>` opens the corresponding record directly.
 
-## Subscription recovery (survey and offer)
+## Cancellation survey
 
-If `features.retention` is enabled and the user has been identified with `identify`, a pending cancellation survey is requested shortly after startup and when the app comes to the foreground. `feeddesk://survey/<id>`, a `survey`-type notification or an in-app message also opens the survey. Flow: reason (5 options, no discount option) and optional text → an offer card for `offer`, a bug form or chat for `bug_report`, a "What was missing?" form for `feature_request`, otherwise a thank-you. `kind: offer` messages that arrive in chat are shown with the same card. The price does not come from the API; the paywall is shown from RevenueCat on the device.
-
-Each offer has a `purchaseMode`: `paywall` (default, the button says "View offer" and opens the offering's paywall) or `direct` (the button says "Buy" or "<price> · Buy" and starts the store purchase of `packageId`, or the offering's first package, right away). The price shown on the button comes from `FeedDeskOfferDelegate.priceFor`; a plain `onOfferTapped` handler only receives the offering id and shows "Buy" without a price.
-
-The RevenueCat dependency is optional: provide your own `onOfferTapped` handler / `FeedDeskOfferDelegate` or use the `packages/feeddesk_revenuecat` plugin:
-
-```dart
-await Purchases.configure(PurchasesConfiguration('appl_...'));
-await FeedDesk.init(key: 'pk_...');
-await FeedDeskRevenueCat.attach();
-```
-
-Direct offers start the store purchase inside FeedDesk, so your own paywall callbacks do not run. To grant what was bought (for example credits), listen to the offer results:
-
-```dart
-FeedDesk.setOfferResultListener((offer, result) {
-  if (result == FeedDeskOfferResult.purchased && offer.packageId == 'song_credit') {
-    credits.add(1);
-  }
-});
-```
-
-The listener is a convenience for updating the UI right away. The reliable source for entitlements and consumables stays the RevenueCat `CustomerInfo` listener or your backend's RevenueCat webhook, so grant from there too (idempotently) in case the app is closed before the listener runs.
+If `features.retention` is enabled and the user has been identified with `identify`, a pending cancellation survey is requested shortly after startup and when the app comes to the foreground. `feeddesk://survey/<id>`, a `survey`-type notification or an in-app message also opens the survey. Flow: reason (5 options) and optional text → a bug form or chat for `bug_report`, a "What was missing?" form for `feature_request`, otherwise a thank-you. Pass the RevenueCat `appUserID` with `identify(revenueCatAppUserId:)` or `FeedDesk.setRevenueCatAppUserId` so the survey reaches users who cancel.
 
 ## Chat
 
@@ -232,7 +207,6 @@ This command rewrites the `lib/src/i18n/strings.g.dart` file. Do not edit it by 
 ```bash
 cd example
 flutter run --dart-define=FEEDDESK_KEY=pk_... --dart-define=FEEDDESK_API=http://localhost:17430
-# To try the RevenueCat plugin: --dart-define=REVENUECAT_KEY=appl_...
 ```
 
 On an Android emulator, the API on your computer is reachable at `http://10.0.2.2:17430`. The example app allows cleartext HTTP for development only.

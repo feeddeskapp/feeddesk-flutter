@@ -107,7 +107,7 @@ void main() {
       expect(route('feeddesk://feedback/f1')?.myFeedback, isTrue);
       expect(route('feeddesk://feedback/f1')?.itemId, 'f1');
       expect(route('feeddesk://survey/s1')?.surveyId, 's1');
-      expect(route('feeddesk://offer/o1'), isNull);
+      expect(FeedDeskLink.fromUri(Uri.parse('feeddesk://offer/o1')), isNull);
     });
   });
 

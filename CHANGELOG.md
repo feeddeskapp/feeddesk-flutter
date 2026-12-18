@@ -1,3 +1,10 @@
+## Unreleased
+
+- **Breaking:** retention offers are removed for the first release. The cancellation survey (`features.retention`, `checkPendingSurvey()`, `feeddesk://survey/<id>`), `identify(revenueCatAppUserId:)`, `setRevenueCatAppUserId()` and marketing opt-in stay.
+- Removed APIs: `FeedDesk.init(onOfferTapped:, offerDelegate:)`, `FeedDeskOptions.onOfferTapped` / `offerDelegate`, `FeedDesk.setOfferHandler()`, `setOfferDelegate()`, `setOfferResultListener()` (and the same `FeedDeskClient` methods), `FeedDeskClient.offers`, `FeedDeskOffer`, `FeedDeskOfferPurchaseMode`, `FeedDeskOfferResult`, `FeedDeskOfferHandler`, `FeedDeskOfferDelegate`, `FeedDeskOfferResultListener`, `FeedDeskLinkType.offer`.
+- The offer card, standalone offer screen and the survey's offer step are gone; the survey goes to the bug form, the missing feature form or the thank-you screen. `offer` deep links, pushes and in-app messages are ignored, and old `kind: offer` chat messages are shown as a normal team message with their text. The SDK no longer calls `POST /sdk/v1/offers/:impressionId/event`.
+- The `feeddesk_revenuecat` add-on package is removed.
+
 ## 0.4.0
 
 - Chat attach button opens one option sheet (screenshot, Choose photo, Choose PDF file, custom picker), like the Swift SDK. New `mediaPicker:` option (`FeedDeskMediaPicker`) for the built-in photo/PDF options; the `feeddesk_attachments` add-on provides it. Up to 5 attachments per message; PNG/JPEG/WebP/PDF up to 10 MB are checked before upload. `FeedDeskAttachment.pdf()`.

@@ -6,7 +6,6 @@ import 'core/key_value_store.dart';
 import 'core/models.dart';
 import 'core/navigation.dart';
 import 'core/push/engagement_api.dart';
-import 'core/retention/offer_presenter.dart';
 import 'feeddesk_client.dart';
 import 'platform/device_context.dart';
 import 'platform/shake_detector.dart';
@@ -43,8 +42,6 @@ class FeedDesk {
     FeedDeskAttachmentPicker? attachmentPicker,
     FeedDeskMediaPicker? mediaPicker,
     FeedDeskLinkHandler? onOpenLink,
-    FeedDeskOfferHandler? onOfferTapped,
-    FeedDeskOfferDelegate? offerDelegate,
     @visibleForTesting http.Client? httpClient,
     @visibleForTesting KeyValueStore? store,
     @visibleForTesting DeviceContextProvider? deviceContext,
@@ -64,8 +61,6 @@ class FeedDesk {
         attachmentPicker: attachmentPicker,
         mediaPicker: mediaPicker,
         onOpenLink: onOpenLink,
-        onOfferTapped: onOfferTapped,
-        offerDelegate: offerDelegate,
       ),
       httpClient: httpClient,
       store: store,
@@ -136,15 +131,6 @@ class FeedDesk {
       _client?.handleNotification(data) ?? false;
 
   static bool handleDeepLink(Uri uri) => _client?.handleDeepLink(uri) ?? false;
-
-  static void setOfferHandler(FeedDeskOfferHandler? handler) =>
-      _client?.setOfferHandler(handler);
-
-  static void setOfferDelegate(FeedDeskOfferDelegate? delegate) =>
-      _client?.setOfferDelegate(delegate);
-
-  static void setOfferResultListener(FeedDeskOfferResultListener? listener) =>
-      _client?.setOfferResultListener(listener);
 
   static void setRevenueCatAppUserId(String? appUserId) =>
       _client?.setRevenueCatAppUserId(appUserId);

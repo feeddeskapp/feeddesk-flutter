@@ -2,12 +2,9 @@ import 'dart:convert';
 
 import 'package:feeddesk_attachments/feeddesk_attachments.dart';
 import 'package:feeddesk_flutter/feeddesk_flutter.dart';
-import 'package:feeddesk_revenuecat/feeddesk_revenuecat.dart';
 import 'package:flutter/material.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
 
 const _key = String.fromEnvironment('FEEDDESK_KEY', defaultValue: 'pk_demo');
-const _revenueCatKey = String.fromEnvironment('REVENUECAT_KEY');
 const _api = String.fromEnvironment(
   'FEEDDESK_API',
   defaultValue: 'http://localhost:17430',
@@ -19,12 +16,7 @@ Future<void> main() async {
     apiUrl: _api,
     mediaPicker: FeedDeskAttachments(),
     onOpenLink: (uri) => debugPrint('FeedDesk link: $uri'),
-    onOfferTapped: _demoOfferHandler,
   );
-  if (_revenueCatKey.isNotEmpty) {
-    await Purchases.configure(PurchasesConfiguration(_revenueCatKey));
-    await FeedDeskRevenueCat.attach();
-  }
   FeedDesk.enableShakeToOpen(true);
   runApp(const FeedDeskScope(showLauncher: false, child: ExampleApp()));
 }
@@ -247,11 +239,6 @@ class HomeScreen extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
-}
-
-Future<FeedDeskOfferResult> _demoOfferHandler(String offeringId) async {
-  debugPrint('FeedDesk offer tapped: $offeringId');
-  return FeedDeskOfferResult.cancelled;
 }
 
 class SettingsScreen extends StatelessWidget {

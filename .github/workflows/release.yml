@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
-      - 'feeddesk_revenuecat-v[0-9]+.[0-9]+.[0-9]+*'
       - 'feeddesk_attachments-v[0-9]+.[0-9]+.[0-9]+*'
 
 permissions:
@@ -24,11 +23,7 @@ jobs:
           cache: true
       - name: Select package
         run: |
-          if [[ "$GITHUB_REF_NAME" == feeddesk_revenuecat-v* ]]; then
-            echo "PKG_DIR=packages/feeddesk_revenuecat" >> "$GITHUB_ENV"
-            echo "PKG_VERSION=${GITHUB_REF_NAME#feeddesk_revenuecat-v}" >> "$GITHUB_ENV"
-            rm -f packages/feeddesk_revenuecat/pubspec_overrides.yaml
-          elif [[ "$GITHUB_REF_NAME" == feeddesk_attachments-v* ]]; then
+          if [[ "$GITHUB_REF_NAME" == feeddesk_attachments-v* ]]; then
             echo "PKG_DIR=packages/feeddesk_attachments" >> "$GITHUB_ENV"
             echo "PKG_VERSION=${GITHUB_REF_NAME#feeddesk_attachments-v}" >> "$GITHUB_ENV"
             rm -f packages/feeddesk_attachments/pubspec_overrides.yaml

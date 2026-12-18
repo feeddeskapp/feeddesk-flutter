@@ -7,7 +7,6 @@ import '../../feeddesk_client.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
-import 'offer_card.dart';
 
 class SurveyView extends StatefulWidget {
   const SurveyView({super.key, required this.surveyId});
@@ -35,7 +34,6 @@ class _SurveyViewState extends State<SurveyView> {
     _flow = SurveyFlow(
       surveyId: widget.surveyId,
       api: client.retention,
-      offers: client.offers,
       submitFeedback: (draft) => client.feedback.submit(draft),
     )..start();
   }
@@ -128,21 +126,6 @@ class _SurveyViewState extends State<SurveyView> {
                   ? null
                   : () => flow.submit(text: _text.text),
               child: Text(s.t(submitting ? 'action.sending' : 'action.send')),
-            ),
-          ],
-        );
-      case SurveyStep.offer:
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          children: [
-            FeedDeskOfferCard(
-              offer: flow.offer!,
-              presenter: flow.offers,
-              strings: s,
-              busy: flow.busy,
-              unavailable: flow.offerUnavailable,
-              onAccept: flow.acceptOffer,
-              onDismiss: flow.declineOffer,
             ),
           ],
         );

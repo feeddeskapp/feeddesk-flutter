@@ -62,7 +62,6 @@ class _BannerCard extends StatelessWidget {
     final icon = switch (item.kind) {
       'roadmap_released' => Icons.rocket_launch_outlined,
       'chat_reply' => Icons.forum_outlined,
-      'offer' => Icons.redeem_outlined,
       _ => Icons.mark_chat_unread_outlined,
     };
     return Directionality(

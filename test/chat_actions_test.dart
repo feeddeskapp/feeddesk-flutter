@@ -165,6 +165,25 @@ void main() {
     expect(find.text(strings.t('tab.feedback')), findsOneWidget);
   });
 
+  testWidgets('old offer messages render as a team message with the body', (
+    tester,
+  ) async {
+    final message = ChatMessage.fromJson({
+      ..._teamMessage('m5', []),
+      'kind': 'offer',
+      'body': 'Size özel %50',
+      'payload': {'impressionId': 'imp-1', 'offeringId': 'winback'},
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(message: message, strings: FeedDeskStrings('tr')),
+        ),
+      ),
+    );
+    expect(find.text('Size özel %50'), findsOneWidget);
+  });
+
   testWidgets('changelog action switches tabs inside an open widget', (
     tester,
   ) async {

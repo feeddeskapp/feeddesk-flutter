@@ -5,13 +5,10 @@ import '../../core/chat/chat_models.dart';
 import '../../core/chat/chat_store.dart';
 import '../../core/chat/message_timeline.dart';
 import '../../core/push/inbox_controller.dart';
-import '../../core/retention/offer_presenter.dart';
-import '../../core/retention/retention_api.dart';
 import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
 import '../feeddesk_theme.dart';
-import '../retention/offer_card.dart';
 import '../screenshot.dart';
 
 class ChatThreadView extends StatefulWidget {
@@ -278,7 +275,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
           message: message,
           strings: s,
           showRead: identical(message, lastRead),
-          offers: client.offers,
           onRetry: message.failed ? () => thread.retry(message) : null,
           actions: [
             for (final action in message.actions)
@@ -461,12 +457,10 @@ class ChatBubble extends StatelessWidget {
     required this.strings,
     this.showRead = false,
     this.onRetry,
-    this.offers,
     this.actions = const [],
     this.onAction,
   });
 
-  final OfferPresenter? offers;
   final List<ChatAction> actions;
   final ValueChanged<ChatAction>? onAction;
   final ChatMessage message;
@@ -501,20 +495,6 @@ class ChatBubble extends StatelessWidget {
             color: scheme.onSurfaceVariant,
             fontStyle: FontStyle.italic,
           ),
-        ),
-      );
-    }
-    final offer = message.kind == 'offer'
-        ? RetentionOffer.fromJson(message.payload)
-        : null;
-    final offers = this.offers;
-    if (offer != null && offers != null) {
-      return Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 40, 6),
-        child: FeedDeskOfferCard(
-          offer: offer,
-          presenter: offers,
-          strings: strings,
         ),
       );
     }

@@ -10,7 +10,6 @@ import '../common/sheet_context.dart';
 import '../common/widgets.dart';
 import '../feedback/my_feedback_view.dart';
 import '../feedback_flow.dart';
-import '../retention/offer_view.dart';
 import '../retention/survey_view.dart';
 
 class FeedDeskHome extends StatefulWidget {
@@ -69,16 +68,6 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
         SurveyView(
           key: ValueKey('survey-$surveyId-$_routeSerial'),
           surveyId: surveyId,
-        ),
-        null,
-      );
-    }
-    final offer = route.offer;
-    if (offer != null) {
-      return _expanded(
-        OfferView(
-          key: ValueKey('offer-${offer.impressionId}-$_routeSerial'),
-          offer: offer,
         ),
         null,
       );

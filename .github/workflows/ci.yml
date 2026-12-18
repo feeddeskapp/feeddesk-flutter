@@ -18,12 +18,6 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - name: feeddesk_revenuecat
-        working-directory: packages/feeddesk_revenuecat
-        run: |
-          flutter pub get
-          flutter analyze
-          flutter test
       - name: feeddesk_attachments
         working-directory: packages/feeddesk_attachments
         run: |
