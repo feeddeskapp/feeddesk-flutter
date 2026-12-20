@@ -107,8 +107,11 @@ class FeedDeskApiClient {
     return http.Response.fromStream(await _http.send(request));
   });
 
+  static const features = ['ai-sender'];
+
   Map<String, String> _headers({String? token, bool json = true}) => {
     'X-FeedDesk-Key': publishableKey,
+    'X-FeedDesk-Features': features.join(','),
     'Accept': 'application/json',
     'Accept-Language': acceptLanguage(),
     if (json) 'Content-Type': 'application/json',

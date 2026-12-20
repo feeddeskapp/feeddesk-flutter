@@ -15,6 +15,8 @@ abstract interface class ChatApi {
 
   Future<void> markRead();
 
+  Future<bool> handoff();
+
   Future<String> upload(FeedDeskAttachment attachment);
 }
 
@@ -68,6 +70,12 @@ class RestChatApi implements ChatApi {
   @override
   Future<void> markRead() async {
     await _call('POST', '/chat/read');
+  }
+
+  @override
+  Future<bool> handoff() async {
+    final json = await _call('POST', '/chat/handoff');
+    return json['handedOff'] == true;
   }
 
   @override

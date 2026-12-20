@@ -50,9 +50,19 @@ class FakeChatApi implements ChatApi {
   Completer<ChatMessage>? pendingSend;
   int reads = 0;
   int uploads = 0;
+  int handoffs = 0;
+  bool failHandoff = false;
+  ChatStatus chatStatus = const ChatStatus(online: true);
 
   @override
   Future<void> markRead() async => reads++;
+
+  @override
+  Future<bool> handoff() async {
+    handoffs++;
+    if (failHandoff) throw const FeedDeskNetworkException('offline');
+    return true;
+  }
 
   @override
   Future<MessagePage> messages({String? before, int limit = 30}) async {
@@ -85,7 +95,7 @@ class FakeChatApi implements ChatApi {
   }
 
   @override
-  Future<ChatStatus> status() async => const ChatStatus(online: true);
+  Future<ChatStatus> status() async => chatStatus;
 
   @override
   Future<String> upload(FeedDeskAttachment attachment) async =>
@@ -317,6 +327,7 @@ void main() {
       expect(env.socket.connects.length, 1);
       final firstToken = env.socket.connects.single['token'];
       expect(env.socket.connects.single['key'], 'pk_test');
+      expect(env.socket.connects.single['features'], ['ai-sender']);
 
       env.socket.server('connect_error', {'message': 'SDK_SESSION_EXPIRED'});
       await flush();
@@ -326,4 +337,125 @@ void main() {
       env.store.dispose();
     },
   );
+
+  test('ai sender, persona and ai_handoff system message are parsed', () {
+    final ai = ChatMessage.fromJson(
+      wire('a1', sender: 'ai', payload: {'persona': 'Asistan'}),
+    );
+    expect(ai.sender, ChatSender.ai);
+    expect(ai.isAi, isTrue);
+    expect(ai.isMine, isFalse);
+    expect(ai.persona, 'Asistan');
+    expect(ai.actions, isEmpty);
+
+    final handoff = ChatMessage.fromJson(
+      wire(
+        's1',
+        sender: 'system',
+        kind: 'system',
+        payload: {'event': 'ai_handoff'},
+      ),
+    );
+    expect(handoff.isAiHandoff, isTrue);
+    expect(ai.isAiHandoff, isFalse);
+  });
+
+  test('chat status parses ai settings and tolerates older servers', () {
+    final status = ChatStatus.fromJson({
+      'enabled': true,
+      'online': false,
+      'ai': {'enabled': true, 'personaName': 'Asistan'},
+    });
+    expect(status.aiEnabled, isTrue);
+    expect(status.ai?.personaName, 'Asistan');
+    expect(status.copyWith(online: true).ai?.personaName, 'Asistan');
+
+    final legacy = ChatStatus.fromJson({'enabled': true, 'online': true});
+    expect(legacy.ai, isNull);
+    expect(legacy.aiEnabled, isFalse);
+
+    final noPersona = ChatStatus.fromJson({
+      'ai': {'enabled': false, 'personaName': null},
+    });
+    expect(noPersona.aiEnabled, isFalse);
+    expect(noPersona.ai?.personaName, isNull);
+  });
+
+  test('typing from ai is marked and older payloads default to team', () async {
+    final ai = RealtimeClient.parse(
+      const RealtimeEvent('typing', {
+        'conversationId': 'c1',
+        'name': 'Asistan',
+        'from': 'ai',
+      }),
+    );
+    expect((ai as ChatTypingEvent).from, ChatTypingSource.ai);
+    expect(ai.name, 'Asistan');
+    final legacy = RealtimeClient.parse(
+      const RealtimeEvent('typing', {'conversationId': 'c1', 'name': 'Ayşe'}),
+    );
+    expect((legacy as ChatTypingEvent).from, ChatTypingSource.team);
+
+    final env = build();
+    env.store.realtime.acquire();
+    await flush();
+    final thread = env.store.thread;
+    env.socket.server('typing', {'conversationId': 'c1', 'from': 'ai'});
+    expect(thread.teamTyping, isTrue);
+    expect(thread.typingFromAi, isTrue);
+    expect(thread.typingName, isNull);
+    env.store.dispose();
+  });
+
+  test('handoff is offered for ai conversations and hidden after it', () async {
+    final env = build();
+    env.api.chatStatus = const ChatStatus(
+      ai: ChatAiStatus(enabled: true, personaName: 'Asistan'),
+    );
+    env.store.realtime.acquire();
+    await flush();
+    final thread = env.store.thread..visible = true;
+    await thread.load();
+    expect(thread.canHandoff, isFalse);
+
+    env.socket.server('message', {
+      'conversationId': 'c1',
+      'message': wire('a1', sender: 'ai', minute: 5),
+    });
+    await flush();
+    expect(env.store.unread.value, 0);
+    expect(thread.canHandoff, isFalse);
+
+    await env.store.refreshStatus();
+    expect(thread.canHandoff, isTrue);
+
+    env.api.failHandoff = true;
+    expect(await thread.handoff(), isFalse);
+    expect(thread.canHandoff, isTrue);
+
+    env.api.failHandoff = false;
+    expect(await thread.handoff(), isTrue);
+    expect(env.api.handoffs, 2);
+    expect(thread.canHandoff, isFalse);
+
+    env.socket.server('message', {
+      'conversationId': 'c2',
+      'message': wire('a2', sender: 'ai', minute: 7, conversationId: 'c2'),
+    });
+    expect(thread.canHandoff, isTrue);
+
+    env.socket.server('message', {
+      'conversationId': 'c2',
+      'message': wire(
+        's2',
+        sender: 'system',
+        kind: 'system',
+        minute: 8,
+        conversationId: 'c2',
+        payload: {'event': 'ai_handoff'},
+      ),
+    });
+    expect(thread.canHandoff, isFalse);
+    env.store.dispose();
+  });
 }

@@ -53,15 +53,14 @@ class ChatStore extends ChangeNotifier {
     switch (event) {
       case ChatMessageEvent(:final message):
         thread._receive(message);
-      case ChatTypingEvent(:final name):
-        thread._teamTyping(name);
+      case ChatTypingEvent(:final name, :final from):
+        thread._teamTyping(name, from);
       case ChatReadEvent(:final readAt):
         thread._read(event.conversationId, readAt);
       case ChatPresenceEvent(:final teamOnline):
-        _status = ChatStatus(
-          enabled: _status?.enabled ?? true,
-          online: teamOnline,
-        );
+        _status =
+            _status?.copyWith(online: teamOnline) ??
+            ChatStatus(online: teamOnline);
         _notify();
     }
   }
@@ -99,7 +98,10 @@ class ChatThread extends ChangeNotifier {
   bool _loaded = false;
   Object? _error;
   String? _typingName;
+  ChatTypingSource _typingFrom = ChatTypingSource.team;
   bool _typing = false;
+  bool _handingOff = false;
+  String? _handedOffConversation;
   Timer? _typingTimer;
   DateTime? _lastTypingSent;
   bool visible = false;
@@ -112,6 +114,40 @@ class ChatThread extends ChangeNotifier {
   Object? get error => _error;
   bool get teamTyping => _typing;
   String? get typingName => _typingName;
+  bool get typingFromAi => _typingFrom == ChatTypingSource.ai;
+  bool get handingOff => _handingOff;
+
+  String? get _currentConversationId {
+    for (final message in _messages.reversed) {
+      if (message.conversationId.isNotEmpty) return message.conversationId;
+    }
+    return null;
+  }
+
+  bool get canHandoff {
+    if (!(store.status?.aiEnabled ?? false)) return false;
+    final id = _currentConversationId;
+    if (id == null || id == _handedOffConversation) return false;
+    final current = _messages.where((m) => m.conversationId == id);
+    return current.any((m) => m.isAi) && !current.any((m) => m.isAiHandoff);
+  }
+
+  Future<bool> handoff() async {
+    if (_handingOff) return false;
+    final id = _currentConversationId;
+    _handingOff = true;
+    _notify();
+    try {
+      await store.api.handoff();
+      _handedOffConversation = id;
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _handingOff = false;
+      _notify();
+    }
+  }
 
   ChatMessage? get lastRead => MessageTimeline.lastReadMine(_messages);
 
@@ -243,9 +279,10 @@ class ChatThread extends ChangeNotifier {
     }
   }
 
-  void _teamTyping(String? name) {
+  void _teamTyping(String? name, ChatTypingSource from) {
     _typing = true;
     _typingName = name;
+    _typingFrom = from;
     _typingTimer?.cancel();
     _typingTimer = Timer(store.typingTimeout, () {
       _typing = false;
@@ -274,6 +311,9 @@ class ChatThread extends ChangeNotifier {
     _error = null;
     _typing = false;
     _typingName = null;
+    _typingFrom = ChatTypingSource.team;
+    _handingOff = false;
+    _handedOffConversation = null;
     _lastTypingSent = null;
     _notify();
   }

@@ -20,10 +20,17 @@ class ChatMessageEvent extends ChatRealtimeEvent {
   final ChatMessage message;
 }
 
+enum ChatTypingSource { team, ai }
+
 class ChatTypingEvent extends ChatRealtimeEvent {
-  const ChatTypingEvent(super.conversationId, {this.name});
+  const ChatTypingEvent(
+    super.conversationId, {
+    this.name,
+    this.from = ChatTypingSource.team,
+  });
 
   final String? name;
+  final ChatTypingSource from;
 }
 
 class ChatPresenceEvent extends ChatRealtimeEvent {
@@ -69,7 +76,13 @@ class RealtimeClient {
       case 'typing':
         final id = asString(data['conversationId']);
         if (id == null) return null;
-        return ChatTypingEvent(id, name: asString(data['name']));
+        return ChatTypingEvent(
+          id,
+          name: asString(data['name']),
+          from: data['from'] == 'ai'
+              ? ChatTypingSource.ai
+              : ChatTypingSource.team,
+        );
       case 'read':
         final id = asString(data['conversationId']);
         if (id == null) return null;
@@ -129,7 +142,11 @@ class RealtimeClient {
     if (!isActive || _disposed) return;
     final connection = _connection ??= _factory(uri);
     _subscription ??= connection.events.listen(_onEvent);
-    connection.connect({'key': publishableKey, 'token': token});
+    connection.connect({
+      'key': publishableKey,
+      'token': token,
+      'features': FeedDeskApiClient.features,
+    });
   }
 
   void _onEvent(RealtimeEvent event) {

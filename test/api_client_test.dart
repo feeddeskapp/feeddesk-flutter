@@ -59,6 +59,7 @@ void main() {
 
       final identify = backend.requests.first;
       expect(identify.request.headers['X-FeedDesk-Key'], 'pk_test');
+      expect(identify.request.headers['X-FeedDesk-Features'], 'ai-sender');
       expect(identify.request.headers['Accept-Language'], 'tr-TR');
       expect(identify.request.headers.containsKey('Authorization'), isFalse);
       final identifyBody = identify.json;
@@ -70,6 +71,7 @@ void main() {
 
       final feedback = backend.requests.last;
       expect(feedback.request.headers['Authorization'], 'Bearer tok-1');
+      expect(feedback.request.headers['X-FeedDesk-Features'], 'ai-sender');
       final body = feedback.json;
       expect(body['type'], 'bug');
       expect(body['title'], 'Ödeme');

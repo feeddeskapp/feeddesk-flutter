@@ -57,6 +57,17 @@ class _ChatTabState extends State<ChatTab> {
                   ? null
                   : (online ? const Color(0xFF2E9E5B) : scheme.outline),
             ),
+            if (status?.aiEnabled ?? false)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Text(
+                  s.t('chat.ai.notice'),
+                  key: const ValueKey('feeddesk.chat.aiNotice'),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             Expanded(child: ChatThreadView(thread: store.thread)),
           ],
         );

@@ -104,8 +104,9 @@ pumpTabs(
   WidgetTester tester, {
   String language = 'tr',
   FeedDeskMediaPicker? mediaPicker,
+  http.Response Function(RecordedRequest request)? responder,
 }) async {
-  final backend = FakeBackend((request, _) => respond(request));
+  final backend = FakeBackend((request, _) => (responder ?? respond)(request));
   final socket = FakeRealtimeConnection();
   final client = FeedDeskClient(
     FeedDeskOptions(
@@ -244,6 +245,106 @@ void main() {
     env.client.hide();
     await tester.pumpAndSettle();
     expect(env.socket.disposed, isTrue);
+  });
+
+  testWidgets('ai replies show a badge, typing and a talk to a person button', (
+    tester,
+  ) async {
+    final env = await pumpTabs(
+      tester,
+      responder: (request) {
+        switch (request.path) {
+          case '/sdk/v1/chat/status':
+            return FakeBackend.json(200, {
+              'enabled': true,
+              'online': false,
+              'ai': {'enabled': true, 'personaName': 'Asistan'},
+            });
+          case '/sdk/v1/chat/handoff':
+            return FakeBackend.json(200, {'ok': true, 'handedOff': true});
+        }
+        return respond(request);
+      },
+    );
+    env.client.openChat();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.aiNotice')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.talkToHuman')),
+      findsNothing,
+    );
+
+    env.socket.server('typing', {'conversationId': 'c1', 'from': 'ai'});
+    await tester.pump();
+    expect(find.text('Asistan yazıyor…'), findsOneWidget);
+
+    env.socket.server('message', {
+      'conversationId': 'c1',
+      'message': {
+        'id': 'a1',
+        'conversationId': 'c1',
+        'sender': 'ai',
+        'kind': 'text',
+        'body': 'Size yardımcı olabilirim.',
+        'payload': {'persona': 'Asistan'},
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'attachments': [],
+      },
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Size yardımcı olabilirim.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('feeddesk.chat.aiBadge')), findsOneWidget);
+    expect(find.text('Asistan'), findsOneWidget);
+    expect(find.text('AI'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('feeddesk.chat.talkToHuman')));
+    await tester.pumpAndSettle();
+    final handoff = env.backend.requests.where(
+      (r) => r.path == '/sdk/v1/chat/handoff',
+    );
+    expect(handoff, hasLength(1));
+    expect(handoff.single.request.method, 'POST');
+    expect(handoff.single.request.headers['Authorization'], 'Bearer tok-1');
+    expect(
+      find.byKey(const ValueKey('feeddesk.chat.talkToHuman')),
+      findsNothing,
+    );
+
+    env.socket.server('message', {
+      'conversationId': 'c1',
+      'message': {
+        'id': 's1',
+        'conversationId': 'c1',
+        'sender': 'system',
+        'kind': 'system',
+        'payload': {'event': 'ai_handoff'},
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'attachments': [],
+      },
+    });
+    env.socket.server('message', {
+      'conversationId': 'c1',
+      'message': {
+        'id': 's2',
+        'conversationId': 'c1',
+        'sender': 'system',
+        'kind': 'system',
+        'payload': {'event': 'unknown_future_event'},
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'attachments': [],
+      },
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Sizi ekibe aktardık. En kısa sürede bir ekip üyesi yanıt verecek.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Hebrew renders tabs right-to-left with fallback strings', (

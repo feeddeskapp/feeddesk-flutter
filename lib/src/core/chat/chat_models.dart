@@ -6,6 +6,7 @@ import 'chat_action.dart';
 enum ChatSender {
   endUser('end_user'),
   team('team'),
+  ai('ai'),
   system('system');
 
   const ChatSender(this.wireName);
@@ -14,6 +15,7 @@ enum ChatSender {
 
   static ChatSender fromWire(Object? value) => switch (value) {
     'team' => ChatSender.team,
+    'ai' => ChatSender.ai,
     'system' => ChatSender.system,
     _ => ChatSender.endUser,
   };
@@ -93,7 +95,15 @@ class ChatMessage {
 
   bool get isSystem => sender == ChatSender.system || kind == 'system';
 
+  bool get isAi => sender == ChatSender.ai;
+
+  String? get persona => asString(payload['persona']);
+
   String? get systemEvent => asString(payload['event']);
+
+  bool get isAiHandoff => isSystem && systemEvent == aiHandoffEvent;
+
+  static const aiHandoffEvent = 'ai_handoff';
 
   List<ChatAction> get actions => sender == ChatSender.team && kind == 'text'
       ? ChatAction.parse(payload)
@@ -136,15 +146,38 @@ class ChatMessage {
   );
 }
 
+class ChatAiStatus {
+  const ChatAiStatus({this.enabled = false, this.personaName});
+
+  final bool enabled;
+  final String? personaName;
+
+  static ChatAiStatus? fromJson(Object? json) {
+    final map = asMapOrNull(json);
+    if (map == null) return null;
+    return ChatAiStatus(
+      enabled: asBool(map['enabled']),
+      personaName: asString(map['personaName']),
+    );
+  }
+}
+
 class ChatStatus {
-  const ChatStatus({this.enabled = true, this.online = false});
+  const ChatStatus({this.enabled = true, this.online = false, this.ai});
 
   final bool enabled;
   final bool online;
+  final ChatAiStatus? ai;
+
+  bool get aiEnabled => ai?.enabled ?? false;
+
+  ChatStatus copyWith({bool? online}) =>
+      ChatStatus(enabled: enabled, online: online ?? this.online, ai: ai);
 
   factory ChatStatus.fromJson(Map<String, Object?> json) => ChatStatus(
     enabled: asBool(json['enabled'], true),
     online: asBool(json['online']),
+    ai: ChatAiStatus.fromJson(json['ai']),
   );
 }
 

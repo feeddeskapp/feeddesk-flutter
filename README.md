@@ -220,6 +220,8 @@ On Google Play `purchase.verificationData.serverVerificationData` is the same pu
 
 While the chat tab is open, the SDK connects to the `/sdk` socket.io namespace (`auth: {key, token}`); when the tab closes, the connection closes and replies arrive via push/in-app. If the token has expired (`connect_error: SDK_SESSION_EXPIRED`), the SDK calls `identify` again and reconnects. Two-way "typing" indicators, read receipts, older messages on scroll up, and notices for closed/converted-to-feedback chats are supported. The same message arriving over REST and the socket is shown once.
 
+If the project has the AI assistant enabled, AI replies appear as incoming messages with the assistant's name and an "AI" badge (always shown), a short notice sits under the chat header, and a "Talk to a person" button hands the conversation to the team.
+
 ## Chat attachments
 
 The chat's + button opens one sheet: the screenshot taken when the panel opened, "Choose photo" and "Choose PDF file". The photo and PDF options come from the optional `packages/feeddesk_attachments` add-on (it depends on `image_picker` and `file_selector`, so the core SDK stays free of photo library code):

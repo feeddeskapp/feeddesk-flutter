@@ -25,6 +25,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
   final _scroll = ScrollController();
   final List<FeedDeskAttachment> _attachments = [];
   bool _attachmentError = false;
+  bool _handoffError = false;
   InboxController? _inbox;
 
   ChatThread get thread => widget.thread;
@@ -77,6 +78,12 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     if (!ok && attachments.isNotEmpty && mounted) {
       setState(() => _attachmentError = true);
     }
+  }
+
+  Future<void> _handoff() async {
+    setState(() => _handoffError = false);
+    final ok = await thread.handoff();
+    if (!ok && mounted) setState(() => _handoffError = true);
   }
 
   static const _maxAttachments = 5;
@@ -188,8 +195,14 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     final sheet = FeedDeskSheetContext.of(context);
     final s = sheet.strings;
     return ListenableBuilder(
-      listenable: thread,
+      listenable: Listenable.merge([thread, thread.store]),
       builder: (context, _) {
+        final typingName =
+            thread.typingName ??
+            (thread.typingFromAi
+                ? thread.store.status?.ai?.personaName ??
+                      s.t('chat.ai.assistant')
+                : null);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -204,8 +217,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                 child: Text(
-                  thread.typingName != null
-                      ? s.t('chat.typing', {'name': thread.typingName})
+                  typingName != null
+                      ? s.t('chat.typing', {'name': typingName})
                       : s.t('chat.typingTeam'),
                   key: const ValueKey('feeddesk.chat.typing'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -214,12 +227,26 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                   ),
                 ),
               ),
+            if (thread.canHandoff) _talkToHuman(context, s),
             _composer(context, s),
           ],
         );
       },
     );
   }
+
+  Widget _talkToHuman(BuildContext context, FeedDeskStrings s) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+    child: Center(
+      child: OutlinedButton.icon(
+        key: const ValueKey('feeddesk.chat.talkToHuman'),
+        style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+        icon: const Icon(Icons.support_agent, size: 18),
+        label: Text(s.t('chat.ai.talkToHuman')),
+        onPressed: thread.handingOff ? null : _handoff,
+      ),
+    ),
+  );
 
   Widget _messages(BuildContext context, FeedDeskStrings s) {
     final messages = thread.messages;
@@ -322,6 +349,15 @@ class _ChatThreadViewState extends State<ChatThreadView> {
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
               child: Text(
                 s.t('chat.attachmentFailed'),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ),
+          if (_handoffError)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: Text(
+                s.t('error.generic'),
+                key: const ValueKey('feeddesk.chat.handoffError'),
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ),
@@ -477,19 +513,32 @@ class ChatBubble extends StatelessWidget {
         return s.t('chat.closed');
       case 'reopened':
         return s.t('chat.reopened');
+      case ChatMessage.aiHandoffEvent:
+        final body = message.body;
+        return body != null && body.isNotEmpty
+            ? body
+            : s.t('chat.ai.handedOff');
     }
-    return message.body;
+    final body = message.body;
+    return body != null && body.isNotEmpty ? body : null;
   }
+
+  static String senderName(ChatMessage message, FeedDeskStrings s) =>
+      message.isAi
+      ? message.persona ?? message.senderName ?? s.t('chat.ai.assistant')
+      : message.senderName ?? s.t('chat.team');
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     if (message.isSystem) {
+      final text = systemText(message, strings);
+      if (text == null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 24),
         child: Text(
-          systemText(message, strings) ?? '',
+          text,
           textAlign: TextAlign.center,
           style: theme.textTheme.labelSmall?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -503,7 +552,7 @@ class ChatBubble extends StatelessWidget {
     final background = mine ? scheme.primary : scheme.surfaceContainerHigh;
     final foreground = mine ? scheme.onPrimary : scheme.onSurface;
     final meta = <String>[
-      if (!mine) message.senderName ?? strings.t('chat.team'),
+      if (!mine && !message.isAi) senderName(message, strings),
       if (!message.isLocal) formatDateTime(context, message.createdAt),
     ].join(' · ');
     final hasContent =
@@ -595,17 +644,35 @@ class ChatBubble extends StatelessWidget {
               onPressed: onRetry,
             )
           else
-            Text(
-              [
-                if (meta.isNotEmpty) meta,
-                if (showRead) strings.t('chat.read'),
-              ].join(' · '),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+            _meta(context, meta),
         ],
       ),
+    );
+  }
+
+  Widget _meta(BuildContext context, String meta) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final text = Text(
+      [
+        if (meta.isNotEmpty) meta,
+        if (showRead) strings.t('chat.read'),
+      ].join(' · '),
+      style: style,
+    );
+    if (!message.isAi) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(senderName(message, strings), style: style)),
+        const SizedBox(width: 4),
+        AiBadge(label: strings.t('chat.ai.badge')),
+        Text(' · ', style: style),
+        Flexible(child: text),
+      ],
     );
   }
 
@@ -656,6 +723,33 @@ class ChatBubble extends StatelessWidget {
       ),
     ),
   );
+}
+
+class AiBadge extends StatelessWidget {
+  const AiBadge({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      key: const ValueKey('feeddesk.chat.aiBadge'),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 enum _AttachmentChoice { screenshot, photo, pdf, custom, cancel }
