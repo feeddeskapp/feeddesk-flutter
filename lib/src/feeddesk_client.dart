@@ -24,6 +24,7 @@ import 'core/push/inbox_controller.dart';
 import 'core/push/inbox_models.dart';
 import 'core/realtime/realtime_client.dart';
 import 'core/realtime/realtime_connection.dart';
+import 'core/retention/purchase_link_api.dart';
 import 'core/retention/retention_api.dart';
 import 'core/session.dart';
 import 'core/telemetry.dart';
@@ -101,6 +102,7 @@ class FeedDeskClient extends ChangeNotifier {
     EngagementApi? engagementApi,
     MyFeedbackApi? myFeedbackApi,
     RetentionApi? retentionApi,
+    PurchaseLinkApi? purchaseLinkApi,
     this.warmUpDelay = const Duration(milliseconds: 1500),
   }) : _catalog = catalog ?? feedDeskStrings,
        _deviceLocale = deviceLocale ?? _platformLocale,
@@ -153,6 +155,8 @@ class FeedDeskClient extends ChangeNotifier {
     inbox = InboxController(engagement, clock: clock);
     myFeedback = myFeedbackApi ?? RestMyFeedbackApi(api: api, session: session);
     retention = retentionApi ?? RestRetentionApi(api: api, session: session);
+    purchaseLinks =
+        purchaseLinkApi ?? RestPurchaseLinkApi(api: api, session: session);
     inbox.items.addListener(_syncUnread);
     chat.unread.addListener(_syncUnread);
     chat.addListener(_syncUnread);
@@ -178,6 +182,8 @@ class FeedDeskClient extends ChangeNotifier {
   late final InboxController inbox;
   late final MyFeedbackApi myFeedback;
   late final RetentionApi retention;
+  late final PurchaseLinkApi purchaseLinks;
+  final Set<PurchaseLink> _purchaseLinks = {};
   final Set<String> _surveysPresented = {};
   String? _revenueCatAppUserId;
   bool _preferencesLoaded = false;
@@ -390,6 +396,24 @@ class FeedDeskClient extends ChangeNotifier {
     session.identifyInBackground();
   }
 
+  String? get purchaseAccountToken => session.endUserId;
+
+  Future<void> linkPurchase(FeedDeskPurchaseStore store, String id) async {
+    final key = id.trim();
+    if (key.isEmpty) return;
+    final link = PurchaseLink(store, key);
+    _purchaseLinks.add(link);
+    await _sendPurchaseLink(link);
+  }
+
+  Future<void> _sendPurchaseLink(PurchaseLink link) async {
+    try {
+      await purchaseLinks.link(link);
+    } catch (error) {
+      debugPrint('FeedDesk: purchase link failed: $error');
+    }
+  }
+
   Future<void> loadPreferences() async {
     if (_preferencesLoaded) return;
     _preferencesLoaded = true;
@@ -554,6 +578,7 @@ class FeedDeskClient extends ChangeNotifier {
     String? email,
     String? name,
     String? revenueCatAppUserId,
+    String? adaptyProfileId,
   }) {
     final limited = UserIdentity.limitTraits(traits);
     session.updateIdentity(
@@ -563,6 +588,7 @@ class FeedDeskClient extends ChangeNotifier {
         name: name ?? limited['name'] as String?,
         traits: limited,
         revenueCatAppUserId: revenueCatAppUserId ?? _revenueCatAppUserId,
+        adaptyProfileId: adaptyProfileId,
         marketingOptIn: session.identity.marketingOptIn,
       ),
     );
@@ -578,6 +604,9 @@ class FeedDeskClient extends ChangeNotifier {
     }
     final push = _push;
     if (push != null) await _registerPush(push);
+    for (final link in _purchaseLinks.toList()) {
+      await _sendPurchaseLink(link);
+    }
     if (_warmedUp) await inbox.refresh(force: true);
     if (realtime.isActive) await realtime.reconnect();
   }
@@ -585,6 +614,7 @@ class FeedDeskClient extends ChangeNotifier {
   Future<void> reset() async {
     final push = _push;
     if (push != null) await removePushToken(push.token);
+    _purchaseLinks.clear();
     await session.reset();
     telemetry.clear();
     inbox.clear();

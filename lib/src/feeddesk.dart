@@ -6,6 +6,7 @@ import 'core/key_value_store.dart';
 import 'core/models.dart';
 import 'core/navigation.dart';
 import 'core/push/engagement_api.dart';
+import 'core/retention/purchase_link_api.dart';
 import 'feeddesk_client.dart';
 import 'platform/device_context.dart';
 import 'platform/shake_detector.dart';
@@ -79,12 +80,14 @@ class FeedDesk {
     String? email,
     String? name,
     String? revenueCatAppUserId,
+    String? adaptyProfileId,
   }) => _client?.identify(
     userId,
     traits: traits,
     email: email,
     name: name,
     revenueCatAppUserId: revenueCatAppUserId,
+    adaptyProfileId: adaptyProfileId,
   );
 
   static Future<void> reset() => _client?.reset() ?? Future<void>.value();
@@ -134,6 +137,11 @@ class FeedDesk {
 
   static void setRevenueCatAppUserId(String? appUserId) =>
       _client?.setRevenueCatAppUserId(appUserId);
+
+  static Future<void> linkPurchase(FeedDeskPurchaseStore store, String id) =>
+      _client?.linkPurchase(store, id) ?? Future<void>.value();
+
+  static String? get purchaseAccountToken => _client?.purchaseAccountToken;
 
   static Future<bool> checkPendingSurvey() =>
       _client?.checkPendingSurvey() ?? Future<bool>.value(false);

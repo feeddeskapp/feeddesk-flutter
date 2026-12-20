@@ -31,6 +31,7 @@ class UserIdentity {
     this.name,
     this.traits = const {},
     this.revenueCatAppUserId,
+    this.adaptyProfileId,
     this.marketingOptIn,
   });
 
@@ -39,6 +40,7 @@ class UserIdentity {
   final String? name;
   final Map<String, Object?> traits;
   final String? revenueCatAppUserId;
+  final String? adaptyProfileId;
   final bool? marketingOptIn;
 
   static const maxTraits = 50;
@@ -50,6 +52,7 @@ class UserIdentity {
         name: name,
         traits: traits,
         revenueCatAppUserId: revenueCatAppUserId ?? this.revenueCatAppUserId,
+        adaptyProfileId: adaptyProfileId,
         marketingOptIn: marketingOptIn ?? this.marketingOptIn,
       );
 
@@ -59,6 +62,7 @@ class UserIdentity {
     if (name != null) 'name': name,
     if (traits.isNotEmpty) 'traits': traits,
     if (revenueCatAppUserId != null) 'revenueCatAppUserId': revenueCatAppUserId,
+    if (adaptyProfileId != null) 'adaptyProfileId': adaptyProfileId,
     if (marketingOptIn != null) 'marketingOptIn': marketingOptIn,
   };
 
@@ -70,6 +74,7 @@ class UserIdentity {
       name: json['name'] as String?,
       traits: traits is Map ? traits.cast<String, Object?>() : const {},
       revenueCatAppUserId: json['revenueCatAppUserId'] as String?,
+      adaptyProfileId: json['adaptyProfileId'] as String?,
       marketingOptIn: json['marketingOptIn'] as bool?,
     );
   }

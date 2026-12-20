@@ -87,6 +87,8 @@ await FeedDesk.init(
 | `FeedDesk.handleDeepLink(Uri)` | Opens a `feeddesk://<chat|roadmap|feedback|changelog>/<id>` link |
 | `FeedDesk.refreshInbox()` | Refreshes the in-app inbox immediately |
 | `FeedDesk.setRevenueCatAppUserId(id)` | Adds the RevenueCat `appUserID` to the identity so FeedDesk can match RevenueCat cancellation events to this user for the cancellation survey |
+| `FeedDesk.linkPurchase(store, id)` | `POST /sdk/v1/subscriber-links`. Links an App Store / Google Play purchase or an Adapty profile to this user (`FeedDeskPurchaseStore.appStore|playStore|adapty`). Waits for the session, never throws, sent again after `identify` and forgotten on `reset` |
+| `FeedDesk.purchaseAccountToken` | The FeedDesk end user id (UUID, `null` until the first session). Pass it as StoreKit `appAccountToken` / Play Billing `obfuscatedAccountId` |
 | `FeedDesk.checkPendingSurvey()` | Shows a pending cancellation survey immediately, if there is one |
 | `FeedDeskMarketingOptInTile()` | Ready-made "Offer and campaign notifications" switch (Apple 4.5.4) |
 | `FeedDeskSupportSection({tabs, title, showTitle, showDescriptions})` | Ready-made "Support" list for your settings screen: one row per enabled tab (icon, name, short description, unread badge on chat). A row opens the panel with only that tab. `tabs` picks and orders the rows (disabled ones are dropped) |
@@ -169,6 +171,50 @@ On the main screen of the Feedback tab, the "My feedback" row shows the user's o
 ## Cancellation survey
 
 If `features.retention` is enabled and the user has been identified with `identify`, a pending cancellation survey is requested shortly after startup and when the app comes to the foreground. `feeddesk://survey/<id>`, a `survey`-type notification or an in-app message also opens the survey. Flow: reason (5 options) and optional text → a bug form or chat for `bug_report`, a "What was missing?" form for `feature_request`, otherwise a thank-you. Pass the RevenueCat `appUserID` with `identify(revenueCatAppUserId:)` or `FeedDesk.setRevenueCatAppUserId` so the survey reaches users who cancel.
+
+## Subscription recovery without RevenueCat
+
+FeedDesk also receives cancellations from Adapty and from App Store / Google Play server notifications. Store notifications do not say who bought, so link the purchase to the user.
+
+Adapty: pass the Adapty profile id with `identify`.
+
+```dart
+final profile = await Adapty().getProfile();
+FeedDesk.identify(user.id, adaptyProfileId: profile.profileId);
+```
+
+App Store and Google Play with the [`in_app_purchase`](https://pub.dev/packages/in_app_purchase) plugin: send the FeedDesk end user id with the purchase (`applicationUserName` becomes `obfuscatedAccountId` on Google Play and `applicationUsername` on the App Store, where Apple reports a UUID value as `appAccountToken`), and link the purchase after it completes.
+
+```dart
+await InAppPurchase.instance.buyNonConsumable(
+  purchaseParam: PurchaseParam(
+    productDetails: product,
+    applicationUserName: FeedDesk.purchaseAccountToken,
+  ),
+);
+
+InAppPurchase.instance.purchaseStream.listen((purchases) {
+  for (final purchase in purchases) {
+    if (purchase.status != PurchaseStatus.purchased &&
+        purchase.status != PurchaseStatus.restored) {
+      continue;
+    }
+    if (purchase is GooglePlayPurchaseDetails) {
+      FeedDesk.linkPurchase(
+        FeedDeskPurchaseStore.playStore,
+        purchase.billingClientPurchase.purchaseToken,
+      );
+    } else if (purchase is AppStorePurchaseDetails) {
+      final transaction = purchase.skPaymentTransaction;
+      final id = transaction.originalTransaction?.transactionIdentifier ??
+          transaction.transactionIdentifier;
+      if (id != null) FeedDesk.linkPurchase(FeedDeskPurchaseStore.appStore, id);
+    }
+  }
+});
+```
+
+On Google Play `purchase.verificationData.serverVerificationData` is the same purchase token. On the App Store use the original transaction id; with StoreKit 2 it is `Transaction.originalID`. `purchaseAccountToken` is `null` before the first session; call `identify` first (or link the purchase afterwards with `linkPurchase`).
 
 ## Chat
 
