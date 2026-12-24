@@ -1,3 +1,9 @@
+## 0.6.0
+
+- **Changed:** the SDK no longer takes a screenshot when the panel opens and no longer attaches one to bug reports. The screen is captured only when the user taps "Add screenshot" in the form or chat.
+- Feedback forms show "Choose photo" when `mediaPicker` is set.
+- Live chat messages carry the same masked logs as feedback (`logs` in `POST /sdk/v1/chat/messages`), so your team sees errors in the conversation and in feedback created from it.
+
 ## 0.5.0
 
 - AI chat assistant support: the SDK declares the `ai-sender` feature (`X-FeedDesk-Features` header and socket `auth.features`). AI replies (`sender: ai`) are shown as incoming messages with the persona name and an "AI" badge that cannot be hidden. Typing from the AI uses the persona name. When `GET /sdk/v1/chat/status` reports `ai.enabled`, a short notice appears under the chat header and a "Talk to a person" button (`POST /sdk/v1/chat/handoff`) is shown for conversations with AI replies until they are handed off. The `ai_handoff` system notice is rendered; unknown system events without a body are skipped.

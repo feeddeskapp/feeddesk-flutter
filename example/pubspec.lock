@@ -95,14 +95,14 @@ packages:
       path: "../packages/feeddesk_attachments"
       relative: true
     source: path
-    version: "0.1.1"
+    version: "0.1.2"
   feeddesk_flutter:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "0.5.0"
+    version: "0.6.0"
   ffi:
     dependency: transitive
     description:

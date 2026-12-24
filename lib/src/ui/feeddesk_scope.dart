@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -43,9 +41,6 @@ class _FeedDeskScopeState extends State<FeedDeskScope>
     with WidgetsBindingObserver
     implements FeedDeskPresenter {
   final GlobalKey _boundaryKey = GlobalKey(debugLabel: 'feeddesk.boundary');
-  final ValueNotifier<ScreenshotState> _screenshot = ValueNotifier(
-    const ScreenshotState.idle(),
-  );
   final ValueNotifier<FeedDeskRoute> _route = ValueNotifier(
     const FeedDeskRoute(),
   );
@@ -101,7 +96,6 @@ class _FeedDeskScopeState extends State<FeedDeskScope>
     FeedDesk.clientListenable.removeListener(_onClientChanged);
     _client?.detachPresenter(this);
     _client?.removeListener(_onClientNotified);
-    _screenshot.dispose();
     _route.dispose();
     super.dispose();
   }
@@ -113,19 +107,17 @@ class _FeedDeskScopeState extends State<FeedDeskScope>
       _route.value = route;
       return;
     }
-    final session = ++_session;
-    _screenshot.value = const ScreenshotState.capturing();
+    _session++;
     _route.value = route;
     setState(() => _open = true);
+  }
+
+  Future<ScreenshotState> _captureScreenshot() {
     final boundary =
         _boundaryKey.currentContext?.findRenderObject()
             as RenderRepaintBoundary?;
     final capture = widget.screenshotCapture ?? ScreenshotCapturer.capture;
-    unawaited(
-      capture(boundary).then((state) {
-        if (mounted && session == _session) _screenshot.value = state;
-      }),
-    );
+    return capture(boundary);
   }
 
   @override
@@ -133,7 +125,6 @@ class _FeedDeskScopeState extends State<FeedDeskScope>
     if (!_open || !mounted) return;
     setState(() => _open = false);
     _session++;
-    _screenshot.value = const ScreenshotState.idle();
   }
 
   @override
@@ -160,7 +151,7 @@ class _FeedDeskScopeState extends State<FeedDeskScope>
             FeedDeskPanel(
               key: ValueKey(_session),
               client: client,
-              screenshot: _screenshot,
+              captureScreenshot: _captureScreenshot,
               route: _route,
               onClose: dismiss,
             ),
@@ -197,13 +188,13 @@ class FeedDeskPanel extends StatefulWidget {
   const FeedDeskPanel({
     super.key,
     required this.client,
-    required this.screenshot,
+    required this.captureScreenshot,
     required this.onClose,
     required this.route,
   });
 
   final FeedDeskClient client;
-  final ValueNotifier<ScreenshotState> screenshot;
+  final Future<ScreenshotState> Function() captureScreenshot;
   final VoidCallback onClose;
   final ValueListenable<FeedDeskRoute> route;
 
@@ -290,7 +281,7 @@ class _FeedDeskPanelState extends State<FeedDeskPanel>
                     strings: strings,
                     onClose: widget.onClose,
                     back: _back,
-                    screenshot: widget.screenshot,
+                    captureScreenshot: widget.captureScreenshot,
                     child: FeedDeskHome(route: widget.route),
                   ),
                 ),

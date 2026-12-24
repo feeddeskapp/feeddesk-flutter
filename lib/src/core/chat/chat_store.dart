@@ -12,6 +12,7 @@ class ChatStore extends ChangeNotifier {
     required this.api,
     required this.realtime,
     this.context,
+    this.logs,
     DateTime Function()? clock,
     this.typingTimeout = const Duration(seconds: 5),
     this.typingThrottle = const Duration(seconds: 3),
@@ -23,6 +24,7 @@ class ChatStore extends ChangeNotifier {
   final ChatApi api;
   final RealtimeClient realtime;
   final Future<Map<String, Object?>> Function()? context;
+  final Map<String, Object?> Function()? logs;
   final Duration typingTimeout;
   final Duration typingThrottle;
   final DateTime Function() _clock;
@@ -243,6 +245,7 @@ class ChatThread extends ChangeNotifier {
         body: local.body,
         attachmentIds: ids,
         context: await store.context?.call(),
+        logs: store.logs?.call(),
       );
       _messages = MessageTimeline.replaceLocal(_messages, local.id, confirmed);
       _notify();

@@ -47,6 +47,7 @@ ChatMessage msgIn(String id, String conversationId, {int minute = 0}) =>
 class FakeChatApi implements ChatApi {
   final List<String?> beforeCalls = [];
   final List<Map<String, Object?>?> contexts = [];
+  final List<Map<String, Object?>?> logs = [];
   Completer<ChatMessage>? pendingSend;
   int reads = 0;
   int uploads = 0;
@@ -88,8 +89,10 @@ class FakeChatApi implements ChatApi {
     String? body,
     List<String> attachmentIds = const [],
     Map<String, Object?>? context,
+    Map<String, Object?>? logs,
   }) {
     contexts.add(context);
+    this.logs.add(logs);
     final completer = pendingSend = Completer<ChatMessage>();
     return completer.future;
   }

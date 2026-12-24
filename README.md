@@ -1,6 +1,6 @@
 # FeedDesk Flutter SDK (`feeddesk_flutter`)
 
-Adds a feedback widget to your app in one line: bug reports, feature requests and rated reviews. Depending on the features enabled on the server, the panel also shows Requests (voting board), Roadmap, What's new (changelog) and Message us (live chat) tabs. A screenshot is captured, and users can draw on it and add arrows, text and blur. Every submission automatically includes the device, version, screen name, recent logs and breadcrumbs. Personal data is masked on the device.
+Adds a feedback widget to your app in one line: bug reports, feature requests and rated reviews. Depending on the features enabled on the server, the panel also shows Requests (voting board), Roadmap, What's new (changelog) and Message us (live chat) tabs. Users can add a screenshot and draw on it, add arrows, text and blur, or choose a photo. Every submission automatically includes the device, version, screen name, recent logs and breadcrumbs. Personal data is masked on the device.
 
 ## Installation
 
@@ -66,7 +66,7 @@ await FeedDesk.init(
 | `piiMasking` | server setting, otherwise on | Pass `false` to turn masking off |
 | `captureErrors` | `true` | Chains `FlutterError.onError` and `PlatformDispatcher.onError` (existing handlers are preserved) |
 | `customContext` | none | Added to the `context.custom` field on every submission |
-| `mediaPicker` | none | Adds "Choose photo" and "Choose PDF file" to the chat attach (+) sheet. Use `FeedDeskAttachments()` from the `feeddesk_attachments` add-on, or implement `FeedDeskMediaPicker` yourself. Without it (and without `attachmentPicker`) only the screenshot captured when the panel opens can be attached |
+| `mediaPicker` | none | Adds "Choose photo" and "Choose PDF file" to the chat attach (+) sheet and "Choose photo" to the feedback form. Use `FeedDeskAttachments()` from the `feeddesk_attachments` add-on, or implement `FeedDeskMediaPicker` yourself. Without it (and without `attachmentPicker`) only a screenshot can be attached |
 | `attachmentPicker` | none | Extra custom source in the attach sheet. Returns `FeedDeskAttachment(bytes:, mimeType:, fileName:)` or `FeedDeskAttachment.pdf(bytes)`. Accepted: PNG, JPEG, WebP, PDF, up to 10 MB each, 5 per message |
 | `onOpenLink` | none | Called when a link in the changelog Markdown is tapped (only `http`, `https`, `mailto`) |
 
@@ -224,7 +224,7 @@ If the project has the AI assistant enabled, AI replies appear as incoming messa
 
 ## Chat attachments
 
-The chat's + button opens one sheet: the screenshot taken when the panel opened, "Choose photo" and "Choose PDF file". The photo and PDF options come from the optional `packages/feeddesk_attachments` add-on (it depends on `image_picker` and `file_selector`, so the core SDK stays free of photo library code):
+The chat's + button opens one sheet: "Add screenshot", "Choose photo" and "Choose PDF file". The feedback form offers "Add screenshot" and "Choose photo". The screen is captured only when the user taps "Add screenshot". The photo and PDF options come from the optional `packages/feeddesk_attachments` add-on (it depends on `image_picker` and `file_selector`, so the core SDK stays free of photo library code):
 
 ```dart
 await FeedDesk.init(key: 'pk_...', mediaPicker: FeedDeskAttachments());
@@ -237,7 +237,7 @@ On iOS, add `NSPhotoLibraryUsageDescription` and `NSCameraUsageDescription` to `
 - PII masking is **on** by default and runs **on the device**. Masked data never reaches the server.
 - In logs, breadcrumbs, network records and context text, email addresses, phone numbers, card-number-like patterns and `password` keys/assignments are replaced with `[redacted]`.
 - In messages and titles, only card-number-like patterns are masked. A contact email that the user types themselves is sent as is.
-- A screenshot is uploaded only if the user submits the form. It is attached by default for bug reports; for other types the user attaches it. Users can hide sensitive fields with the "Blur" tool.
+- A screenshot is taken only when the user taps "Add screenshot" and uploaded only if they submit the form. Users can hide sensitive fields with the "Blur" tool.
 - Network request bodies are never collected.
 
 ## Translations

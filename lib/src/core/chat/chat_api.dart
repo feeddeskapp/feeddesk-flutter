@@ -11,6 +11,7 @@ abstract interface class ChatApi {
     String? body,
     List<String> attachmentIds = const [],
     Map<String, Object?>? context,
+    Map<String, Object?>? logs,
   });
 
   Future<void> markRead();
@@ -55,6 +56,7 @@ class RestChatApi implements ChatApi {
     String? body,
     List<String> attachmentIds = const [],
     Map<String, Object?>? context,
+    Map<String, Object?>? logs,
   }) async => ChatMessage.fromJson(
     await _call(
       'POST',
@@ -63,6 +65,7 @@ class RestChatApi implements ChatApi {
         if (body != null && body.isNotEmpty) 'body': body,
         if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
         if (context != null && context.isNotEmpty) 'context': context,
+        'logs': ?logs,
       },
     ),
   );

@@ -27,7 +27,7 @@ class FeedDeskSheetContext extends InheritedWidget {
     required this.strings,
     required this.onClose,
     required this.back,
-    required this.screenshot,
+    required this.captureScreenshot,
     required super.child,
   });
 
@@ -35,7 +35,7 @@ class FeedDeskSheetContext extends InheritedWidget {
   final FeedDeskStrings strings;
   final VoidCallback onClose;
   final FeedDeskBackController back;
-  final ValueNotifier<ScreenshotState> screenshot;
+  final Future<ScreenshotState> Function() captureScreenshot;
 
   static FeedDeskSheetContext of(BuildContext context) {
     final result = context

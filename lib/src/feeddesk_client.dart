@@ -149,6 +149,7 @@ class FeedDeskClient extends ChangeNotifier {
       api: chatApi ?? RestChatApi(api: api, session: session),
       realtime: realtime,
       context: feedback.buildContext,
+      logs: feedback.buildLogs,
       clock: clock,
     );
     engagement = engagementApi ?? RestEngagementApi(api: api, session: session);

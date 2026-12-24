@@ -137,7 +137,7 @@ class _FeedDeskHomeState extends State<FeedDeskHome> {
         key: key,
         client: sheet.client,
         strings: sheet.strings,
-        screenshot: sheet.screenshot,
+        captureScreenshot: sheet.captureScreenshot,
         initialType: route.feedbackType,
         onClose: sheet.onClose,
         onOpenMyFeedback: () => setState(() => _myFeedback = true),

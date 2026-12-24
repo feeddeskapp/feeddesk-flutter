@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:feeddesk_flutter/src/core/chat/chat_models.dart';
 import 'package:feeddesk_flutter/src/core/api_client.dart';
 import 'package:feeddesk_flutter/src/core/feedback_service.dart';
 import 'package:feeddesk_flutter/src/core/key_value_store.dart';
@@ -227,7 +228,9 @@ void main() {
       FeedbackDraft(
         type: FeedbackType.bug,
         message: 'see screenshot',
-        screenshot: Uint8List.fromList([137, 80, 78, 71]),
+        attachment: FeedDeskAttachment.screenshot(
+          Uint8List.fromList([137, 80, 78, 71]),
+        ),
       ),
     );
     expect(backend.paths, [

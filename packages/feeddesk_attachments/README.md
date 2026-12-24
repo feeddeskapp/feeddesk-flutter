@@ -1,6 +1,6 @@
 # feeddesk_attachments
 
-Optional photo and PDF picker for the FeedDesk Flutter SDK chat. With it, the chat's + button offers "Choose photo" and "Choose PDF file" next to the screenshot option. It uses `image_picker` (system photo picker, HEIC is converted to JPEG) and `file_selector` (Files / document picker, PDF only).
+Optional photo and PDF picker for the FeedDesk Flutter SDK. With it, the feedback form offers "Choose photo" and the chat's + button offers "Choose photo" and "Choose PDF file" next to the screenshot option. It uses `image_picker` (system photo picker, HEIC is converted to JPEG) and `file_selector` (Files / document picker, PDF only).
 
 ```bash
 flutter pub add feeddesk_flutter feeddesk_attachments

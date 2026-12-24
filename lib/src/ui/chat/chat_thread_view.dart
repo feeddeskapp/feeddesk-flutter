@@ -9,7 +9,6 @@ import '../../i18n/feeddesk_strings.dart';
 import '../common/sheet_context.dart';
 import '../common/widgets.dart';
 import '../feeddesk_theme.dart';
-import '../screenshot.dart';
 
 class ChatThreadView extends StatefulWidget {
   const ChatThreadView({super.key, required this.thread});
@@ -109,7 +108,6 @@ class _ChatThreadViewState extends State<ChatThreadView> {
   Future<void> _showAttachmentOptions(
     BuildContext context,
     FeedDeskStrings s,
-    ScreenshotState shot,
   ) async {
     final sheet = FeedDeskSheetContext.of(context);
     final media = sheet.client.mediaPicker;
@@ -122,12 +120,11 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (shot.status == ScreenshotStatus.ready)
-              _option(
-                _AttachmentChoice.screenshot,
-                Icons.screenshot_outlined,
-                s.t('screenshot.add'),
-              ),
+            _option(
+              _AttachmentChoice.screenshot,
+              Icons.screenshot_outlined,
+              s.t('screenshot.add'),
+            ),
             if (media != null) ...[
               _option(
                 _AttachmentChoice.photo,
@@ -158,10 +155,11 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     if (!context.mounted) return;
     switch (choice) {
       case _AttachmentChoice.screenshot:
-        final png = shot.png;
-        if (png != null) {
-          _pick(() async => [FeedDeskAttachment.screenshot(png)]);
-        }
+        _pick(() async {
+          final png = (await sheet.captureScreenshot()).png;
+          if (png == null) throw StateError('screenshot');
+          return [FeedDeskAttachment.screenshot(png)];
+        });
       case _AttachmentChoice.photo:
         _pick(() => media!.pickImages(context, limit: _remainingSlots));
       case _AttachmentChoice.pdf:
@@ -330,11 +328,8 @@ class _ChatThreadViewState extends State<ChatThreadView> {
   }
 
   Widget _composer(BuildContext context, FeedDeskStrings s) {
-    final sheet = FeedDeskSheetContext.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final picker = sheet.client.attachmentPicker;
-    final media = sheet.client.mediaPicker;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       decoration: BoxDecoration(
@@ -405,22 +400,13 @@ class _ChatThreadViewState extends State<ChatThreadView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              ValueListenableBuilder<ScreenshotState>(
-                valueListenable: sheet.screenshot,
-                builder: (context, shot, _) {
-                  final hasShot = shot.status == ScreenshotStatus.ready;
-                  if (!hasShot && picker == null && media == null) {
-                    return const SizedBox(width: 8);
-                  }
-                  return IconButton(
-                    key: const ValueKey('feeddesk.chat.attach'),
-                    tooltip: s.t('chat.attach'),
-                    icon: Icon(Icons.add_circle_outline, color: scheme.primary),
-                    onPressed: _remainingSlots > 0
-                        ? () => _showAttachmentOptions(context, s, shot)
-                        : null,
-                  );
-                },
+              IconButton(
+                key: const ValueKey('feeddesk.chat.attach'),
+                tooltip: s.t('chat.attach'),
+                icon: Icon(Icons.add_circle_outline, color: scheme.primary),
+                onPressed: _remainingSlots > 0
+                    ? () => _showAttachmentOptions(context, s)
+                    : null,
               ),
               Expanded(
                 child: TextField(

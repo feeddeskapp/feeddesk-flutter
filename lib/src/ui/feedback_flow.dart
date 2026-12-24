@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../core/api_client.dart';
+import '../core/chat/chat_models.dart';
 import '../core/feedback_service.dart';
 import '../core/models.dart';
 import '../feeddesk_client.dart';
@@ -59,7 +60,7 @@ class FeedbackFlow extends StatefulWidget {
     super.key,
     required this.client,
     required this.strings,
-    required this.screenshot,
+    required this.captureScreenshot,
     required this.onClose,
     this.initialType,
     this.onOpenMyFeedback,
@@ -67,7 +68,7 @@ class FeedbackFlow extends StatefulWidget {
 
   final FeedDeskClient client;
   final FeedDeskStrings strings;
-  final ValueNotifier<ScreenshotState> screenshot;
+  final Future<ScreenshotState> Function() captureScreenshot;
   final VoidCallback onClose;
   final FeedbackType? initialType;
   final VoidCallback? onOpenMyFeedback;
@@ -83,15 +84,19 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
   _Step _step = _Step.home;
   FeedbackType _type = FeedbackType.bug;
   int? _rating;
-  bool _attachScreenshot = false;
   bool _sending = false;
   bool _showValidation = false;
   FeedDeskErrorKind _error = FeedDeskErrorKind.generic;
-  ScreenshotState? _edited;
+  ScreenshotState _shot = const ScreenshotState.idle();
+  FeedDeskAttachment? _photo;
+  bool _photoError = false;
 
   FeedDeskStrings get s => widget.strings;
 
-  ScreenshotState get _currentShot => _edited ?? widget.screenshot.value;
+  FeedDeskAttachment? get _attachment {
+    final png = _shot.png;
+    return _photo ?? (png == null ? null : FeedDeskAttachment.screenshot(png));
+  }
 
   @override
   void initState() {
@@ -112,9 +117,6 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
     void apply() {
       _type = type;
       _step = _Step.form;
-      _attachScreenshot =
-          type == FeedbackType.bug &&
-          widget.screenshot.value.status != ScreenshotStatus.failed;
     }
 
     notify ? setState(apply) : apply();
@@ -135,16 +137,13 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
       _sending = true;
       _showValidation = false;
     });
-    final shot = _currentShot;
     final draft = FeedbackDraft(
       type: _type,
       message: _message.text,
       title: _title.text,
       rating: _rating,
       email: _email.text,
-      screenshot: _attachScreenshot && shot.status == ScreenshotStatus.ready
-          ? shot.png
-          : null,
+      attachment: _attachment,
     );
     try {
       await widget.client.feedback.submit(draft);
@@ -168,8 +167,41 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
     }
   }
 
+  Future<void> _addScreenshot() async {
+    setState(() {
+      _photoError = false;
+      _shot = const ScreenshotState.capturing();
+    });
+    final shot = await widget.captureScreenshot();
+    if (mounted) setState(() => _shot = shot);
+  }
+
+  Future<void> _addPhoto(FeedDeskMediaPicker picker) async {
+    FeedDeskAttachment? photo;
+    var failed = false;
+    try {
+      final picked = await picker.pickImages(context, limit: 1);
+      if (picked.isEmpty) return;
+      photo = picked.first;
+      failed = !photo.isImage || !photo.isAccepted;
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _photoError = failed;
+      _photo = failed ? null : photo;
+      _shot = const ScreenshotState.idle();
+    });
+  }
+
+  void _removeAttachment() => setState(() {
+    _photo = null;
+    _shot = const ScreenshotState.idle();
+  });
+
   Future<void> _editScreenshot() async {
-    final image = _currentShot.image;
+    final image = _shot.image;
     if (image == null) return;
     final result = await Navigator.of(context).push<AnnotatedScreenshot>(
       MaterialPageRoute(
@@ -179,8 +211,7 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
     );
     if (result != null && mounted) {
       setState(() {
-        _edited = ScreenshotState.ready(result.image, result.png);
-        _attachScreenshot = true;
+        _shot = ScreenshotState.ready(result.image, result.png);
       });
     }
   }
@@ -384,10 +415,7 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
             ),
           ],
           const SizedBox(height: 16),
-          ValueListenableBuilder<ScreenshotState>(
-            valueListenable: widget.screenshot,
-            builder: (context, _, _) => _screenshotSection(context),
-          ),
+          _attachmentSection(context),
           const SizedBox(height: 16),
           Text(
             s.t('privacy.note'),
@@ -420,84 +448,116 @@ class _FeedbackFlowState extends State<FeedbackFlow> {
     );
   }
 
-  Widget _screenshotSection(BuildContext context) {
+  Widget _attachmentSection(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final shot = _currentShot;
-    switch (shot.status) {
-      case ScreenshotStatus.idle:
-        return const SizedBox.shrink();
-      case ScreenshotStatus.capturing:
-        return Row(
+    final attachment = _attachment;
+    if (_shot.status == ScreenshotStatus.capturing) {
+      return Row(
+        children: [
+          const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 12),
+          Text(s.t('screenshot.capturing')),
+        ],
+      );
+    }
+    if (attachment != null) return _attachmentPreview(context, attachment);
+    final media = widget.client.mediaPicker;
+    final error = _photoError
+        ? 'chat.attachmentFailed'
+        : _shot.status == ScreenshotStatus.failed
+        ? 'screenshot.failed'
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            const SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 12),
-            Text(s.t('screenshot.capturing')),
-          ],
-        );
-      case ScreenshotStatus.failed:
-        return Text(
-          s.t('screenshot.failed'),
-          style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
-        );
-      case ScreenshotStatus.ready:
-        if (!_attachScreenshot) {
-          return Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
+            OutlinedButton.icon(
               key: const ValueKey('feeddesk.screenshot.add'),
-              icon: const Icon(Icons.add_photo_alternate_outlined),
+              icon: const Icon(Icons.screenshot_outlined),
               label: Text(s.t('screenshot.add')),
-              onPressed: () => setState(() => _attachScreenshot = true),
+              onPressed: _addScreenshot,
             ),
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Semantics(
-              image: true,
-              label: s.t('screenshot.add'),
-              child: ClipRRect(
-                borderRadius: FeedDeskShape.of(context).circular(10),
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: scheme.outlineVariant),
-                    borderRadius: FeedDeskShape.of(context).circular(10),
+            if (media != null)
+              OutlinedButton.icon(
+                key: const ValueKey('feeddesk.photo.add'),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(s.t('chat.attachPhoto')),
+                onPressed: () => _addPhoto(media),
+              ),
+          ],
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              s.t(error),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _attachmentPreview(
+    BuildContext context,
+    FeedDeskAttachment attachment,
+  ) {
+    final radius = FeedDeskShape.of(context).circular(10);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Semantics(
+            image: true,
+            label: _photo?.fileName ?? s.t('screenshot.add'),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
-                  child: Image.memory(
-                    shot.png!,
-                    height: 120,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
-                  ),
+                  borderRadius: radius,
+                ),
+                child: Image.memory(
+                  attachment.bytes,
+                  height: 120,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextButton.icon(
-                    icon: const Icon(Icons.edit_outlined),
-                    label: Text(s.t('screenshot.edit')),
-                    onPressed: _editScreenshot,
-                  ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(s.t('screenshot.remove')),
-                    onPressed: () => setState(() => _attachScreenshot = false),
-                  ),
-                ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_photo == null)
+                TextButton.icon(
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(s.t('screenshot.edit')),
+                  onPressed: _editScreenshot,
+                ),
+              TextButton.icon(
+                key: const ValueKey('feeddesk.attachment.remove'),
+                icon: const Icon(Icons.delete_outline),
+                label: Text(s.t('screenshot.remove')),
+                onPressed: _removeAttachment,
               ),
-            ),
-          ],
-        );
-    }
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _status(

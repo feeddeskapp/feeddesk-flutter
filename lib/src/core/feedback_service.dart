@@ -1,8 +1,8 @@
-import 'dart:typed_data';
 import 'dart:ui';
 
 import '../platform/device_context.dart';
 import 'api_client.dart';
+import 'chat/chat_models.dart';
 import 'models.dart';
 import 'pii_masker.dart';
 import 'session.dart';
@@ -15,7 +15,7 @@ class FeedbackDraft {
     this.title,
     this.rating,
     this.email,
-    this.screenshot,
+    this.attachment,
   });
 
   final FeedbackType type;
@@ -23,14 +23,14 @@ class FeedbackDraft {
   final String? title;
   final int? rating;
   final String? email;
-  final Uint8List? screenshot;
+  final FeedDeskAttachment? attachment;
 }
 
 class SdkInfo {
   const SdkInfo._();
 
   static const name = 'feeddesk-flutter';
-  static const version = '0.5.0';
+  static const version = '0.6.0';
 }
 
 class FeedbackService {
@@ -58,12 +58,18 @@ class FeedbackService {
 
   Future<FeedbackResult> submit(FeedbackDraft draft) async {
     final attachmentIds = <String>[];
-    final screenshot = draft.screenshot;
-    if (screenshot != null) {
-      final attachment = await session.authorized(
-        (token) => api.uploadAttachment(token, screenshot),
+    final attachment = draft.attachment;
+    if (attachment != null) {
+      final uploaded = await session.authorized(
+        (token) => api.uploadAttachment(
+          token,
+          attachment.bytes,
+          filename: attachment.fileName,
+          mimeType: attachment.mimeType,
+          kind: attachment.kind,
+        ),
       );
-      attachmentIds.add(attachment.id);
+      attachmentIds.add(uploaded.id);
     }
     final body = await buildBody(draft, attachmentIds);
     return session.authorized((token) => api.submitFeedback(token, body));
@@ -114,15 +120,20 @@ class FeedbackService {
       if (email != null && email.isNotEmpty) 'email': email,
       'attachmentIds': attachmentIds,
       'context': context,
-      'logs': {
-        'console': telemetry.logs.map((e) => mask.maskMap(e.toJson())).toList(),
-        'network': telemetry.networkEntries
-            .map((e) => mask.maskMap(e.toJson()))
-            .toList(),
-        'breadcrumbs': telemetry.breadcrumbs
-            .map((e) => mask.maskMap(e.toJson()))
-            .toList(),
-      },
+      'logs': buildLogs(),
+    };
+  }
+
+  Map<String, Object?> buildLogs() {
+    final mask = masker();
+    return {
+      'console': telemetry.logs.map((e) => mask.maskMap(e.toJson())).toList(),
+      'network': telemetry.networkEntries
+          .map((e) => mask.maskMap(e.toJson()))
+          .toList(),
+      'breadcrumbs': telemetry.breadcrumbs
+          .map((e) => mask.maskMap(e.toJson()))
+          .toList(),
     };
   }
 }

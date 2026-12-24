@@ -38,13 +38,15 @@ Future<void> _choose(WidgetTester tester, String option) async {
 void main() {
   final tr = FeedDeskStrings('tr');
 
-  testWidgets('without a media picker the attach button is hidden', (
+  testWidgets('without a media picker only the screenshot is offered', (
     tester,
   ) async {
     final env = await pumpTabs(tester);
     env.client.openChat();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('feeddesk.chat.attach')), findsNothing);
+    await _choose(tester, 'screenshot');
+    expect(find.text(tr.t('chat.attachmentFailed')), findsOneWidget);
+    expect(find.text(tr.t('chat.attachPhoto')), findsNothing);
   });
 
   testWidgets('the attach button offers photo and PDF in one sheet', (
@@ -76,6 +78,64 @@ void main() {
     );
     expect(upload.body, contains('name="kind"\r\n\r\nfile'));
     expect(upload.body, contains('application/pdf'));
+  });
+
+  testWidgets('feedback form attaches nothing by itself and adds a photo', (
+    tester,
+  ) async {
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    );
+    final picker = _FakeMediaPicker()
+      ..images = [FeedDeskAttachment(bytes: png, fileName: 'gallery.png')];
+    final env = await pumpTabs(tester, mediaPicker: picker);
+    env.client.log('sync failed', FeedDeskLogLevel.error);
+    env.client.show(type: FeedbackType.bug);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('feeddesk.attachment.remove')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('feeddesk.photo.add')));
+    await tester.pumpAndSettle();
+    expect(picker.requestedLimit, 1);
+    expect(
+      find.byKey(const ValueKey('feeddesk.attachment.remove')),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('feeddesk.message')),
+      'Fotoğraf ekli',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('feeddesk.send')));
+    await tester.tap(find.byKey(const ValueKey('feeddesk.send')));
+    await tester.pumpAndSettle();
+
+    final upload = env.backend.requests.singleWhere(
+      (r) => r.path == '/sdk/v1/attachments',
+    );
+    expect(upload.body, contains('name="kind"\r\n\r\nimage'));
+    expect(upload.body, contains('gallery.png'));
+  });
+
+  testWidgets('chat messages carry the captured logs', (tester) async {
+    final env = await pumpTabs(tester);
+    env.client.log('sync failed', FeedDeskLogLevel.error);
+    env.client.openChat();
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('feeddesk.chat.input')),
+      'Hata var',
+    );
+    await tester.tap(find.byKey(const ValueKey('feeddesk.chat.send')));
+    await tester.pumpAndSettle();
+
+    final sent = env.backend.requests.singleWhere(
+      (r) => r.path == '/sdk/v1/chat/messages' && r.request.method == 'POST',
+    );
+    final logs = (jsonDecode(sent.body) as Map)['logs'] as Map;
+    expect((logs['console'] as List).single['message'], 'sync failed');
   });
 
   testWidgets('photos are limited to free slots and bad files show an error', (
